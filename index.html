@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Luz Andes I - Control de Cortes Eléctricos</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              dark: '#0f172a',
+              card: '#1e293b',
+              cardLight: '#334155',
+              border: '#334155',
+              accentRed: '#ef4444',
+              accentGreen: '#10b981',
+              accentYellow: '#f59e0b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #1e293b;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 4px;
+    }
+    .pulse-glow-red {
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+      animation: pulseRed 2s infinite;
+    }
+    .pulse-glow-green {
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+      animation: pulseGreen 2s infinite;
+    }
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 15px rgba(239, 68, 68, 0.5); }
+      50% { box-shadow: 0 0 30px rgba(239, 68, 68, 0.8); }
+    }
+    @keyframes pulseGreen {
+      0%, 100% { box-shadow: 0 0 15px rgba(16, 185, 129, 0.5); }
+      50% { box-shadow: 0 0 30px rgba(16, 185, 129, 0.8); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased select-none custom-scrollbar">
+
+  <!-- TOP HEADER NOTIFICATION BAR (Like reference) -->
+  <header class="bg-[#0f172a] border-b border-slate-800 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-40">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xl shadow-lg border border-amber-500/30">
+        <i class="fa-solid fa-bolt"></i>
+      </div>
+      <div>
+        <h1 class="font-extrabold text-lg tracking-wide text-white flex items-center gap-2">
+          Luz Andes I
+          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-medium border border-slate-700">v2.1</span>
+        </h1>
+        <p class="text-xs text-slate-400">Conjunto Residencial Los Andes I</p>
+      </div>
+    </div>
+
+    <!-- Live Status Banner (From Reference Photo) -->
+    <div id="statusBanner" class="flex items-center gap-4 bg-emerald-950/70 border border-emerald-600/40 rounded-xl px-4 py-1.5 shadow-inner transition-all duration-300">
+      <div class="flex items-center gap-2.5">
+        <span class="relative flex h-3.5 w-3.5">
+          <span id="statusPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span id="statusDot" class="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+        </span>
+        <div class="text-xs">
+          <span class="text-slate-400 uppercase tracking-wider font-semibold text-[10px] block">ESTADO ACTUAL EN LA ZONA:</span>
+          <span id="statusMainText" class="font-bold text-emerald-400 text-sm">CON SERVICIO ELÉCTRICO NORMAL</span>
+        </div>
+      </div>
+      <div class="hidden md:block h-7 w-px bg-slate-700/60"></div>
+      <div id="statusSecondaryBox" class="hidden md:block text-xs">
+        <span class="text-slate-400 text-[10px] block">Detalle de estado:</span>
+        <span id="statusSecondaryText" class="text-slate-200 font-medium">Red eléctrica estable</span>
+      </div>
+    </div>
+
+    <!-- Clock and System Tools -->
+    <div class="flex items-center gap-4">
+      <div class="text-right">
+        <div id="clockDisplay" class="font-mono text-sm font-semibold text-slate-200 tracking-wider">--:--:--</div>
+        <div id="dateDisplay" class="text-[11px] text-slate-400">Cargando fecha...</div>
+      </div>
+      <div class="flex items-center gap-1.5 border-l border-slate-700/60 pl-3">
+        <button onclick="openConfigModal()" title="Configuración de Base de Datos" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+          <i class="fa-solid fa-gear"></i>
+        </button>
+        <button onclick="syncData()" id="syncBtn" title="Sincronizar con Google Sheets" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 transition">
+          <i class="fa-solid fa-rotate"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SUBHEADER / NAVIGATION BAR -->
+  <div class="bg-[#131d31] border-b border-slate-800/80 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <i class="fa-solid fa-bolt text-amber-400 text-sm"></i>
+      <span class="font-semibold text-slate-200 text-sm md:text-base">Parque Residencial Los Andes I - Panel de Control</span>
+    </div>
+    <div class="flex items-center gap-2 text-xs">
+      <button onclick="switchView('dashboard')" id="btnTabDashboard" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-medium border border-slate-700 flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-gauge-high"></i> Panel General
+      </button>
+      <button onclick="switchView('records')" id="btnTabRecords" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-table-list"></i> Bitácora de Cortes (<span id="recordCountBadge">0</span>)
+      </button>
+      <button onclick="openFormModal('new')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium flex items-center gap-1.5 shadow transition">
+        <i class="fa-solid fa-plus"></i> Registrar Corte Detallado
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 p-4 lg:p-6 overflow-y-auto">
+
+    <!-- VIEW 1: DASHBOARD (Cleaned and optimized without Map & Rationing Schedule) -->
+    <div id="viewDashboard" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- COLUMN 1: CONTROL Y REPORTES (Left - 4 Cols) -->
+        <div class="lg:col-span-4 space-y-5">
+          <div class="bg-[#1e293b] rounded-2xl border border-slate-700/80 p-5 shadow-xl">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-4 flex items-center justify-between">
+              <span>Control y Reportes</span>
+              <i class="fa-solid fa-bullhorn text-slate-400"></i>
+            </h2>
+
+            <!-- Quick Action Buttons -->
+            <div class="space-y-3.5">
+              <button onclick="handleReportOutage()" id="btnReportOutage" class="w-full py-4 px-4 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-extrabold text-base rounded-xl flex items-center justify-center gap-3 shadow-lg active:scale-95 transition-all uppercase tracking-wide">
+                <i class="fa-solid fa-bell text-lg"></i>
+                <span>REPORTAR APAGÓN</span>
+              </button>
+
+              <button onclick="handleReportPowerRestored()" id="btnReportPowerRestored" class="w-full py-4 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-base rounded-xl flex items-center justify-center gap-3 shadow-lg active:scale-95 transition-all uppercase tracking-wide">
+                <i class="fa-solid fa-check text-xl"></i>
+                <span>¡VOLVIÓ LA LUZ!</span>
+              </button>
+            </div>
+
+            <!-- Active Cut Quick Panel if one is ongoing -->
+            <div id="activeCutWidget" class="hidden mt-5 p-4 bg-red-950/70 border border-red-500/60 rounded-xl">
+              <div class="flex items-center justify-between text-xs text-red-300 font-semibold mb-2">
+                <span class="flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation"></i> CORTE EN CURSO</span>
+                <span id="activeCutTimer" class="font-mono font-bold text-white bg-red-900/90 px-2.5 py-1 rounded">00:00:00</span>
+              </div>
+              <div class="space-y-1 text-xs">
+                <div class="text-slate-300">
+                  <span class="text-slate-400">Inicio:</span> <span id="activeCutStart" class="font-semibold text-white">--</span>
+                </div>
+                <div class="text-slate-300">
+                  <span class="text-slate-400">Causa:</span> <span id="activeCutCause" class="font-semibold text-amber-300">--</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Outage Status Stats -->
+            <div class="mt-6 pt-5 border-t border-slate-700/60">
+              <div class="flex items-baseline justify-between">
+                <span id="kpiActiveReports" class="text-3xl font-extrabold text-white">0</span>
+                <span class="text-xs text-slate-400 font-medium">cortes activos</span>
+              </div>
+              <p class="text-xs text-slate-400 font-medium mt-0.5">Métricas acumuladas del sector</p>
+
+              <div class="mt-4 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/50">
+                  <span class="flex items-center gap-2 text-slate-300">
+                    <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Cortes este mes
+                  </span>
+                  <span id="kpiMonthCuts" class="font-mono font-bold text-white text-sm">0</span>
+                </div>
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/50">
+                  <span class="flex items-center gap-2 text-slate-300">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Horas acumuladas sin luz
+                  </span>
+                  <span id="kpiMonthHours" class="font-mono font-bold text-white text-sm">0h 0m</span>
+                </div>
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/50">
+                  <span class="flex items-center gap-2 text-slate-300">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Duración promedio
+                  </span>
+                  <span id="kpiAvgDuration" class="font-mono font-bold text-white text-sm">0h 0m</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Causes breakdown card -->
+          <div class="bg-[#1e293b] rounded-2xl border border-slate-700/80 p-5 shadow-xl">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-3 flex items-center justify-between">
+              <span>Distribución por Causas</span>
+              <i class="fa-solid fa-pie-chart text-sky-400"></i>
+            </h2>
+            <div id="causesProgressBars" class="space-y-2.5 text-xs">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Quick Tip Card -->
+          <div class="bg-[#1e293b] rounded-2xl border border-slate-700/80 p-4 shadow-md text-xs">
+            <div class="flex items-start gap-2.5">
+              <i class="fa-solid fa-lightbulb text-amber-400 text-sm mt-0.5"></i>
+              <div>
+                <h4 class="font-semibold text-slate-200">Consejo de Seguridad Eléctrica</h4>
+                <p class="text-slate-400 mt-1">Desconecta protectores y aparatos sensibles durante apagones para evitar daños por sobretensión en la restitución.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUMN 2: ANALYTICS & RECENT CUTS (Right - 8 Cols) -->
+        <div class="lg:col-span-8 space-y-5">
+
+          <!-- Historial y Estadísticas Chart (Expanded & Prominent) -->
+          <div class="bg-[#1e293b] rounded-2xl border border-slate-700/80 p-5 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+                  <i class="fa-solid fa-chart-column text-rose-400"></i>
+                  Historial y Estadísticas de Servicio
+                </h2>
+                <p class="text-xs text-slate-400">Horas diarias sin servicio eléctrico calculadas 100% de tus registros reales</p>
+              </div>
+
+              <!-- Filter Range Buttons -->
+              <div class="flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-slate-700 text-xs">
+                <button onclick="setChartRange(7)" id="btnRange7" class="btn-chart-range px-2.5 py-1 rounded-lg bg-rose-600 text-white font-medium text-xs transition">7 días</button>
+                <button onclick="setChartRange(14)" id="btnRange14" class="btn-chart-range px-2.5 py-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs transition">14 días</button>
+                <button onclick="setChartRange(30)" id="btnRange30" class="btn-chart-range px-2.5 py-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs transition">30 días</button>
+              </div>
+            </div>
+
+            <div class="h-64 w-full mt-3">
+              <canvas id="outageChart"></canvas>
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-slate-700/60 flex flex-wrap items-center justify-between text-xs text-slate-400">
+              <span id="chartSummaryText" class="text-slate-300 font-medium">Calculando...</span>
+              <button onclick="clearDemoData()" class="text-slate-400 hover:text-amber-400 text-[11px] flex items-center gap-1 transition">
+                <i class="fa-solid fa-broom"></i> Limpiar datos de prueba / Empezar en limpio
+              </button>
+            </div>
+          </div>
+
+          <!-- Ultimos Cortes Registrados (Quick View Table directly on Dashboard) -->
+          <div class="bg-[#1e293b] rounded-2xl border border-slate-700/80 p-5 shadow-xl">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+                  <i class="fa-solid fa-clock-rotate-left text-sky-400"></i>
+                  Últimos Cortes Registrados en el Sector
+                </h2>
+                <p class="text-xs text-slate-400">Eventos más recientes registrados en el sistema</p>
+              </div>
+              <button onclick="switchView('records')" class="text-xs text-sky-400 hover:text-sky-300 font-semibold flex items-center gap-1 transition">
+                <span>Ver bitácora completa</span>
+                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto custom-scrollbar">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-900/60 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-700">
+                    <th class="py-2.5 px-3">Estado</th>
+                    <th class="py-2.5 px-3">Fecha</th>
+                    <th class="py-2.5 px-3">Horario</th>
+                    <th class="py-2.5 px-3">Duración</th>
+                    <th class="py-2.5 px-3">Causa</th>
+                    <th class="py-2.5 px-3 text-right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboardRecentBody" class="divide-y divide-slate-800/80">
+                  <!-- Rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+            <div id="dashboardRecentEmpty" class="hidden text-center py-6 text-slate-400 text-xs">
+              No hay cortes registrados todavía.
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+    <!-- VIEW 2: RECORDS TABLE (Bitácora Completa de Cortes) -->
+    <div id="viewRecords" class="hidden space-y-4">
+      <div class="bg-[#1e293b] rounded-2xl border border-slate-700/80 p-5 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-700/80">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-clipboard-list text-amber-400"></i>
+              Bitácora Histórica de Cortes Eléctricos
+            </h2>
+            <p class="text-xs text-slate-400">Todos los registros sincronizados con Google Sheets</p>
+          </div>
+
+          <!-- Table Controls -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+              <input type="text" id="searchInput" oninput="renderTable()" placeholder="Buscar comentarios o causa..." class="bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 w-52">
+            </div>
+
+            <select id="filterCause" onchange="renderTable()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+              <option value="ALL">Todas las causas</option>
+              <option value="Racionamiento">Racionamiento</option>
+              <option value="Mantenimiento de redes">Mantenimiento de redes</option>
+              <option value="Administración de carga">Administración de carga</option>
+              <option value="Accidente">Accidente</option>
+              <option value="Sobrecarga de red">Sobrecarga de red</option>
+              <option value="Condiciones climáticas">Condiciones climáticas</option>
+              <option value="Desconocido">Desconocido</option>
+            </select>
+
+            <button onclick="exportToCSV()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-file-csv"></i> Descargar CSV
+            </button>
+            <button onclick="openFormModal('new')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow transition">
+              <i class="fa-solid fa-plus"></i> Nuevo Registro
+            </button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto mt-4 custom-scrollbar">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-900/60 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-700">
+                <th class="py-3 px-3">Estado</th>
+                <th class="py-3 px-3">Fecha Inicio</th>
+                <th class="py-3 px-3">Hora Inicio</th>
+                <th class="py-3 px-3">Fecha Fin</th>
+                <th class="py-3 px-3">Hora Fin</th>
+                <th class="py-3 px-3">Duración</th>
+                <th class="py-3 px-3">Causa del Corte</th>
+                <th class="py-3 px-3">Comentarios</th>
+                <th class="py-3 px-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTableBody" class="divide-y divide-slate-800">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="tableEmptyState" class="hidden text-center py-12">
+          <i class="fa-solid fa-inbox text-4xl text-slate-600 mb-2"></i>
+          <p class="text-slate-400 text-sm">No se encontraron registros de cortes con los filtros seleccionados.</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: REGISTRAR / EDITAR CORTE -->
+  <div id="recordModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-[#1e293b] border border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-fadeIn">
+      <div class="bg-slate-900/80 px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-bolt text-amber-400"></i> Registrar Corte Eléctrico
+        </h3>
+        <button onclick="closeRecordModal()" class="text-slate-400 hover:text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="cutForm" onsubmit="saveRecord(event)" class="p-6 space-y-4 text-xs">
+        <input type="hidden" id="recordId">
+
+        <!-- Inicio del corte -->
+        <div class="bg-slate-900/40 p-3.5 rounded-xl border border-slate-800 space-y-2.5">
+          <label class="font-semibold text-rose-400 block text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-play"></i> Inicio del Corte
+          </label>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-slate-300 block mb-1">Fecha de Inicio *</label>
+              <input type="date" id="inputFechaInicio" required onchange="calculateDurationAuto()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+            </div>
+            <div>
+              <label class="text-slate-300 block mb-1">Hora de Inicio *</label>
+              <input type="time" id="inputHoraInicio" required onchange="calculateDurationAuto()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+            </div>
+          </div>
+        </div>
+
+        <!-- Fin del corte -->
+        <div class="bg-slate-900/40 p-3.5 rounded-xl border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="font-semibold text-emerald-400 block text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-stop"></i> Finalización del Corte
+            </label>
+            <label class="flex items-center gap-1.5 text-slate-400 cursor-pointer">
+              <input type="checkbox" id="checkOngoing" onchange="toggleOngoingStatus(this.checked)" class="rounded bg-slate-800 border-slate-700 text-blue-600 focus:ring-0">
+              <span>Aún sin luz (En Curso)</span>
+            </label>
+          </div>
+          <div id="finInputsGroup" class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-slate-300 block mb-1">Fecha de Fin</label>
+              <input type="date" id="inputFechaFin" onchange="calculateDurationAuto()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+            </div>
+            <div>
+              <label class="text-slate-300 block mb-1">Hora de Fin</label>
+              <input type="time" id="inputHoraFin" onchange="calculateDurationAuto()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+            </div>
+          </div>
+        </div>
+
+        <!-- Duración (Cálculo Automático) -->
+        <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex items-center justify-between">
+          <div>
+            <span class="text-slate-400 block text-[10px] uppercase tracking-wider font-semibold">Duración del Corte (Cálculo Automático)</span>
+            <span id="calculatedDurationText" class="font-mono text-amber-400 font-bold text-sm">--</span>
+          </div>
+          <span class="text-slate-500 text-[11px] italic">Autocalculado</span>
+        </div>
+
+        <!-- Causa del Corte -->
+        <div>
+          <label class="text-slate-300 block mb-1 font-medium">Causa del Corte *</label>
+          <select id="inputCausa" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+            <option value="Racionamiento">Racionamiento</option>
+            <option value="Mantenimiento de redes">Mantenimiento de redes</option>
+            <option value="Administración de carga">Administración de carga</option>
+            <option value="Accidente">Accidente</option>
+            <option value="Sobrecarga de red">Sobrecarga de red</option>
+            <option value="Condiciones climáticas">Condiciones climáticas</option>
+            <option value="Desconocido">Desconocido</option>
+          </select>
+        </div>
+
+        <!-- Comentarios -->
+        <div>
+          <label class="text-slate-300 block mb-1 font-medium">Comentarios / Observaciones</label>
+          <textarea id="inputComentarios" rows="3" placeholder="Ej: Se escuchó explosión de transformador cerca de la entrada..." class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-700/80 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeRecordModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Cancelar</button>
+          <button type="submit" id="btnSubmitRecord" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow transition flex items-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Guardar en Google Sheets
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURACIÓN GOOGLE SHEETS -->
+  <div id="configModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-[#1e293b] border border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+      <div class="bg-slate-900/80 px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-sheet-plastic text-emerald-400"></i> Conexión con Google Sheets
+        </h3>
+        <button onclick="closeConfigModal()" class="text-slate-400 hover:text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 text-xs">
+        <p class="text-slate-300">
+          Pega aquí la <strong>URL de tu Aplicación Web de Google Apps Script</strong> para sincronizar los cortes eléctricos directamente con tu hoja de cálculo.
+        </p>
+
+        <div>
+          <label class="text-slate-300 block mb-1 font-semibold">URL de Google Apps Script (Web App URL)</label>
+          <input type="url" id="sheetApiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono text-[11px]">
+        </div>
+
+        <div id="connectionStatusBadge" class="p-3 rounded-lg bg-slate-900/60 border border-slate-800 flex items-center justify-between">
+          <span class="text-slate-400">Estado de conexión:</span>
+          <span id="connectionStatusText" class="font-semibold text-amber-400">Sin URL configurada (Modo Local)</span>
+        </div>
+
+        <div class="bg-blue-950/40 border border-blue-800/60 rounded-xl p-3 text-[11px] text-blue-200">
+          <div class="font-semibold flex items-center gap-1.5 mb-1 text-blue-300">
+            <i class="fa-solid fa-circle-info"></i> ¿Aún no tienes la URL?
+          </div>
+          Revisa el archivo <code class="bg-blue-900/60 px-1.5 py-0.5 rounded text-amber-300">INSTRUCCIONES_PASO_A_PASO.md</code> incluido en este proyecto para crear tu hoja en 3 minutos.
+        </div>
+
+        <div class="pt-3 border-t border-slate-700/80 flex items-center justify-end gap-2">
+          <button type="button" onclick="testConnection()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-plug"></i> Probar Conexión
+          </button>
+          <button type="button" onclick="saveConfig()" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+            Guardar Configuración
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // --- APP STATE & STORAGE ---
+    const STORAGE_KEY = 'luz_andes_cortes_data';
+    const CONFIG_KEY = 'luz_andes_sheets_url';
+
+    let records = [];
+    let outageChartInstance = null;
+
+    // Initial dummy data for instant live preview
+    const DEFAULT_RECORDS = [
+      {
+        id: "CORTE-101",
+        fechaInicio: "2026-11-16",
+        horaInicio: "14:00",
+        fechaFin: "2026-11-16",
+        horaFin: "18:00",
+        duracion: "4h 0m",
+        causa: "Racionamiento",
+        comentarios: "Corte programado en el circuito.",
+        enCurso: false,
+        timestamp: Date.now() - 3600000 * 2
+      },
+      {
+        id: "CORTE-100",
+        fechaInicio: "2026-11-15",
+        horaInicio: "19:15",
+        fechaFin: "2026-11-15",
+        horaFin: "22:45",
+        duracion: "3h 30m",
+        causa: "Sobrecarga de red",
+        comentarios: "Disparo de circuito tras alta demanda nocturna.",
+        enCurso: false,
+        timestamp: Date.now() - 86400000
+      },
+      {
+        id: "CORTE-099",
+        fechaInicio: "2026-11-14",
+        horaInicio: "09:30",
+        fechaFin: "2026-11-14",
+        horaFin: "11:00",
+        duracion: "1h 30m",
+        causa: "Mantenimiento de redes",
+        comentarios: "Poda preventiva de árboles cerca del tendido eléctrico.",
+        enCurso: false,
+        timestamp: Date.now() - 86400000 * 2
+      },
+      {
+        id: "CORTE-098",
+        fechaInicio: "2026-11-13",
+        horaInicio: "16:10",
+        fechaFin: "2026-11-13",
+        horaFin: "21:20",
+        duracion: "5h 10m",
+        causa: "Condiciones climáticas",
+        comentarios: "Fuerte lluvia y tormenta eléctrica provocaron caída de fase.",
+        enCurso: false,
+        timestamp: Date.now() - 86400000 * 3
+      }
+    ];
+
+    // Initialize application
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSavedData();
+      startLiveClock();
+      initChart();
+      updateUI();
+      checkActiveOutageTimer();
+      setInterval(checkActiveOutageTimer, 1000);
+    });
+
+    // Load data from LocalStorage
+    function loadSavedData() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        try {
+          records = JSON.parse(stored);
+        } catch (e) {
+          records = [...DEFAULT_RECORDS];
+        }
+      } else {
+        records = [...DEFAULT_RECORDS];
+        saveToLocalStorage();
+      }
+
+      const savedUrl = localStorage.getItem(CONFIG_KEY);
+      if (savedUrl) {
+        document.getElementById('sheetApiUrlInput').value = savedUrl;
+        document.getElementById('connectionStatusText').textContent = "Conectado a Google Sheets";
+        document.getElementById('connectionStatusText').className = "font-semibold text-emerald-400";
+      }
+    }
+
+    function saveToLocalStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    // Live Clock & Date
+    function startLiveClock() {
+      function update() {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        const dateStr = now.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        
+        document.getElementById('clockDisplay').textContent = timeStr;
+        document.getElementById('dateDisplay').textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+      }
+      update();
+      setInterval(update, 1000);
+    }
+
+    // UI View Switching
+    function switchView(view) {
+      const dashboard = document.getElementById('viewDashboard');
+      const recordsTab = document.getElementById('viewRecords');
+      const btnDash = document.getElementById('btnTabDashboard');
+      const btnRec = document.getElementById('btnTabRecords');
+
+      if (view === 'dashboard') {
+        dashboard.classList.remove('hidden');
+        recordsTab.classList.add('hidden');
+        btnDash.className = "px-3 py-1.5 rounded-lg bg-slate-800 text-white font-medium border border-slate-700 flex items-center gap-1.5 transition";
+        btnRec.className = "px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition flex items-center gap-1.5";
+        updateChart();
+      } else {
+        dashboard.classList.add('hidden');
+        recordsTab.classList.remove('hidden');
+        btnRec.className = "px-3 py-1.5 rounded-lg bg-slate-800 text-white font-medium border border-slate-700 flex items-center gap-1.5 transition";
+        btnDash.className = "px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition flex items-center gap-1.5";
+        renderTable();
+      }
+    }
+
+    // Check ongoing cut status & update status banner
+    function checkActiveOutageTimer() {
+      const activeCut = records.find(r => r.enCurso);
+      const banner = document.getElementById('statusBanner');
+      const ping = document.getElementById('statusPing');
+      const dot = document.getElementById('statusDot');
+      const mainText = document.getElementById('statusMainText');
+      const secBox = document.getElementById('statusSecondaryBox');
+      const secText = document.getElementById('statusSecondaryText');
+      const widget = document.getElementById('activeCutWidget');
+
+      if (activeCut) {
+        banner.className = "flex items-center gap-4 bg-red-950/80 border border-red-500/50 rounded-xl px-4 py-1.5 shadow-inner transition-all duration-300";
+        ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75";
+        dot.className = "relative inline-flex rounded-full h-3.5 w-3.5 bg-red-500";
+
+        // Calculate elapsed time
+        const startDateTime = new Date(`${activeCut.fechaInicio}T${activeCut.horaInicio}:00`);
+        const now = new Date();
+        const diffMs = Math.max(0, now - startDateTime);
+        const hours = Math.floor(diffMs / 3600000);
+        const mins = Math.floor((diffMs % 3600000) / 60000);
+        const secs = Math.floor((diffMs % 60000) / 1000);
+
+        mainText.className = "font-bold text-rose-400 text-sm";
+        mainText.textContent = `SIN SERVICIO (${hours}h ${mins}m sin luz)`;
+
+        secBox.classList.remove('hidden');
+        secText.textContent = `Causa: ${activeCut.causa}`;
+
+        widget.classList.remove('hidden');
+        document.getElementById('activeCutTimer').textContent = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        document.getElementById('activeCutStart').textContent = `${activeCut.fechaInicio} a las ${activeCut.horaInicio}`;
+        document.getElementById('activeCutCause').textContent = activeCut.causa;
+      } else {
+        banner.className = "flex items-center gap-4 bg-emerald-950/70 border border-emerald-600/40 rounded-xl px-4 py-1.5 shadow-inner transition-all duration-300";
+        ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75";
+        dot.className = "relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500";
+
+        mainText.className = "font-bold text-emerald-400 text-sm";
+        mainText.textContent = "CON SERVICIO ELÉCTRICO NORMAL";
+
+        secText.textContent = "Red eléctrica estable";
+        widget.classList.add('hidden');
+      }
+    }
+
+    // QUICK REPORT: Apagón (Red button)
+    function handleReportOutage() {
+      const activeCut = records.find(r => r.enCurso);
+      if (activeCut) {
+        alert("Ya existe un corte reportado en curso. Si deseas editarlo o finalizarlo, puedes hacerlo desde este panel o en la Bitácora.");
+        return;
+      }
+
+      const now = new Date();
+      const fecha = now.toISOString().split('T')[0];
+      const hora = now.toTimeString().split(' ')[0].substring(0, 5);
+
+      openFormModal('new', {
+        fechaInicio: fecha,
+        horaInicio: hora,
+        enCurso: true,
+        causa: "Racionamiento"
+      });
+    }
+
+    // QUICK REPORT: ¡Volvió la luz! (Green button)
+    function handleReportPowerRestored() {
+      const activeCut = records.find(r => r.enCurso);
+      if (!activeCut) {
+        if (confirm("No hay ningún corte marcado actualmente 'en curso'. ¿Deseas registrar un corte que acaba de finalizar?")) {
+          const now = new Date();
+          const fecha = now.toISOString().split('T')[0];
+          const hora = now.toTimeString().split(' ')[0].substring(0, 5);
+          openFormModal('new', {
+            fechaFin: fecha,
+            horaFin: hora,
+            enCurso: false
+          });
+        }
+        return;
+      }
+
+      const now = new Date();
+      const fechaFin = now.toISOString().split('T')[0];
+      const horaFin = now.toTimeString().split(' ')[0].substring(0, 5);
+
+      openFormModal('edit', {
+        ...activeCut,
+        fechaFin,
+        horaFin,
+        enCurso: false
+      });
+    }
+
+    // MODAL FORM MANAGEMENT
+    function openFormModal(mode, initialData = {}) {
+      const modal = document.getElementById('recordModal');
+      const title = document.getElementById('modalTitle');
+      const form = document.getElementById('cutForm');
+
+      form.reset();
+      const ongoing = initialData.enCurso ?? false;
+      document.getElementById('checkOngoing').checked = ongoing;
+      toggleOngoingStatus(ongoing);
+
+      if (mode === 'edit' && initialData.id) {
+        title.innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-400"></i> Editar / Cerrar Corte (${initialData.id})`;
+        document.getElementById('recordId').value = initialData.id;
+        document.getElementById('inputFechaInicio').value = initialData.fechaInicio || '';
+        document.getElementById('inputHoraInicio').value = initialData.horaInicio || '';
+        document.getElementById('inputFechaFin').value = initialData.fechaFin || '';
+        document.getElementById('inputHoraFin').value = initialData.horaFin || '';
+        document.getElementById('inputCausa').value = initialData.causa || 'Racionamiento';
+        document.getElementById('inputComentarios').value = initialData.comentarios || '';
+      } else {
+        title.innerHTML = `<i class="fa-solid fa-bolt text-amber-400"></i> Registrar Corte Eléctrico`;
+        document.getElementById('recordId').value = '';
+        const now = new Date();
+        document.getElementById('inputFechaInicio').value = initialData.fechaInicio || now.toISOString().split('T')[0];
+        document.getElementById('inputHoraInicio').value = initialData.horaInicio || now.toTimeString().split(' ')[0].substring(0, 5);
+        document.getElementById('inputFechaFin').value = initialData.fechaFin || '';
+        document.getElementById('inputHoraFin').value = initialData.horaFin || '';
+        document.getElementById('inputCausa').value = initialData.causa || 'Racionamiento';
+        document.getElementById('inputComentarios').value = initialData.comentarios || '';
+      }
+
+      calculateDurationAuto();
+      modal.classList.remove('hidden');
+    }
+
+    function closeRecordModal() {
+      document.getElementById('recordModal').classList.add('hidden');
+    }
+
+    function toggleOngoingStatus(isOngoing) {
+      const group = document.getElementById('finInputsGroup');
+      const fechaFin = document.getElementById('inputFechaFin');
+      const horaFin = document.getElementById('inputHoraFin');
+
+      if (isOngoing) {
+        group.classList.add('opacity-40', 'pointer-events-none');
+        fechaFin.removeAttribute('required');
+        horaFin.removeAttribute('required');
+        fechaFin.value = '';
+        horaFin.value = '';
+      } else {
+        group.classList.remove('opacity-40', 'pointer-events-none');
+      }
+      calculateDurationAuto();
+    }
+
+    // AUTOMATIC DURATION CALCULATION
+    function calculateDurationAuto() {
+      const fInicio = document.getElementById('inputFechaInicio').value;
+      const hInicio = document.getElementById('inputHoraInicio').value;
+      const isOngoing = document.getElementById('checkOngoing').checked;
+      const display = document.getElementById('calculatedDurationText');
+
+      if (!fInicio || !hInicio) {
+        display.textContent = "--";
+        return "";
+      }
+
+      if (isOngoing) {
+        display.textContent = "En curso (calculándose en tiempo real)";
+        return "En curso";
+      }
+
+      const fFin = document.getElementById('inputFechaFin').value;
+      const hFin = document.getElementById('inputHoraFin').value;
+
+      if (!fFin || !hFin) {
+        display.textContent = "Ingrese fecha y hora de fin";
+        return "";
+      }
+
+      const start = new Date(`${fInicio}T${hInicio}:00`);
+      const end = new Date(`${fFin}T${hFin}:00`);
+
+      const diffMs = end - start;
+      if (diffMs < 0) {
+        display.textContent = "⚠️ La hora de fin no puede ser anterior al inicio";
+        return "Invalido";
+      }
+
+      const totalMinutes = Math.floor(diffMs / 60000);
+      const hours = Math.floor(totalMinutes / 60);
+      const mins = totalMinutes % 60;
+
+      const durationStr = `${hours}h ${mins}m`;
+      display.textContent = `${durationStr} (${(totalMinutes / 60).toFixed(2)} horas)`;
+      return durationStr;
+    }
+
+    // SAVE RECORD (Handles local storage & sends to Google Sheets)
+    async function saveRecord(event) {
+      event.preventDefault();
+
+      const id = document.getElementById('recordId').value || `CORTE-${Date.now().toString().slice(-4)}`;
+      const fechaInicio = document.getElementById('inputFechaInicio').value;
+      const horaInicio = document.getElementById('inputHoraInicio').value;
+      const isOngoing = document.getElementById('checkOngoing').checked;
+      const fechaFin = isOngoing ? '' : document.getElementById('inputFechaFin').value;
+      const horaFin = isOngoing ? '' : document.getElementById('inputHoraFin').value;
+      const causa = document.getElementById('inputCausa').value;
+      const comentarios = document.getElementById('inputComentarios').value;
+
+      let duracion = "En curso";
+      if (!isOngoing) {
+        const start = new Date(`${fechaInicio}T${horaInicio}:00`);
+        const end = new Date(`${fechaFin}T${horaFin}:00`);
+        if (end < start) {
+          alert("Error: La fecha y hora de fin debe ser posterior a la de inicio.");
+          return;
+        }
+        const totalMinutes = Math.floor((end - start) / 60000);
+        duracion = `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`;
+      }
+
+      const recordItem = {
+        id,
+        fechaInicio,
+        horaInicio,
+        fechaFin,
+        horaFin,
+        duracion,
+        causa,
+        comentarios,
+        enCurso: isOngoing,
+        timestamp: Date.now()
+      };
+
+      const existingIdx = records.findIndex(r => r.id === id);
+      if (existingIdx >= 0) {
+        records[existingIdx] = recordItem;
+      } else {
+        if (isOngoing) {
+          records.forEach(r => { if (r.enCurso) r.enCurso = false; });
+        }
+        records.unshift(recordItem);
+      }
+
+      saveToLocalStorage();
+      updateUI();
+      closeRecordModal();
+
+      const apiUrl = localStorage.getItem(CONFIG_KEY);
+      if (apiUrl) {
+        sendRecordToGoogleSheets(recordItem, apiUrl);
+      }
+    }
+
+    // SEND RECORD TO GOOGLE SHEETS VIA WEB APP (doPost)
+    async function sendRecordToGoogleSheets(record, apiUrl) {
+      const syncBtn = document.getElementById('syncBtn');
+      syncBtn.classList.add('animate-spin');
+
+      try {
+        await fetch(apiUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            action: 'saveRecord',
+            data: record
+          })
+        });
+        showToast("¡Registro sincronizado con Google Sheets exitosamente!");
+      } catch (err) {
+        console.error("Error al sincronizar con Google Sheets:", err);
+        showToast("Guardado localmente. Error al enviar a Google Sheets.", true);
+      } finally {
+        syncBtn.classList.remove('animate-spin');
+      }
+    }
+
+    // FETCH DATA FROM GOOGLE SHEETS (doGet)
+    async function syncData() {
+      const apiUrl = localStorage.getItem(CONFIG_KEY);
+      if (!apiUrl) {
+        openConfigModal();
+        return;
+      }
+
+      const syncBtn = document.getElementById('syncBtn');
+      syncBtn.classList.add('animate-spin');
+
+      try {
+        const response = await fetch(`${apiUrl}?action=getRecords`);
+        const json = await response.json();
+
+        if (json.records && Array.isArray(json.records) && json.records.length > 0) {
+          records = json.records;
+          saveToLocalStorage();
+          updateUI();
+          showToast(`¡Sincronizado! Se cargaron ${json.records.length} registros desde Google Sheets.`);
+        } else {
+          showToast("Conexión exitosa. Base de datos actualizada.");
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("Error de conexión con Google Sheets. Verifica la URL.", true);
+      } finally {
+        syncBtn.classList.remove('animate-spin');
+      }
+    }
+
+    // DELETE RECORD
+    function deleteRecord(id) {
+      if (confirm(`¿Estás seguro de eliminar el corte con ID ${id}?`)) {
+        records = records.filter(r => r.id !== id);
+        saveToLocalStorage();
+        updateUI();
+        showToast("Registro eliminado.");
+      }
+    }
+
+    // UPDATE UI COUNTERS, CHARTS & TABLES
+    function updateUI() {
+      document.getElementById('recordCountBadge').textContent = records.length;
+      document.getElementById('kpiActiveReports').textContent = records.filter(r => r.enCurso).length;
+
+      // Calculate monthly stats
+      const now = new Date();
+      const currentMonth = now.toISOString().slice(0, 7); // YYYY-MM
+      const monthlyRecords = records.filter(r => r.fechaInicio && r.fechaInicio.startsWith(currentMonth));
+      document.getElementById('kpiMonthCuts').textContent = monthlyRecords.length;
+
+      let totalMinutes = 0;
+      let completedCount = 0;
+      const causesCount = {};
+
+      records.forEach(r => {
+        causesCount[r.causa] = (causesCount[r.causa] || 0) + 1;
+
+        if (!r.enCurso && r.duracion && r.duracion.includes('h')) {
+          const match = r.duracion.match(/(\d+)h\s*(\d+)m/);
+          if (match) {
+            const m = parseInt(match[1]) * 60 + parseInt(match[2]);
+            totalMinutes += m;
+            completedCount++;
+          }
+        }
+      });
+
+      const totalH = Math.floor(totalMinutes / 60);
+      const totalM = totalMinutes % 60;
+      document.getElementById('kpiMonthHours').textContent = `${totalH}h ${totalM}m`;
+
+      if (completedCount > 0) {
+        const avgM = Math.floor(totalMinutes / completedCount);
+        document.getElementById('kpiAvgDuration').textContent = `${Math.floor(avgM / 60)}h ${avgM % 60}m`;
+      } else {
+        document.getElementById('kpiAvgDuration').textContent = "0h 0m";
+      }
+
+      renderCausesBars(causesCount);
+      updateChart();
+      renderDashboardRecentTable();
+      renderTable();
+    }
+
+    // RENDER CAUSES BARS
+    function renderCausesBars(counts) {
+      const container = document.getElementById('causesProgressBars');
+      container.innerHTML = '';
+      const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
+
+      const colors = {
+        'Racionamiento': 'bg-rose-500',
+        'Mantenimiento de redes': 'bg-blue-500',
+        'Administración de carga': 'bg-amber-500',
+        'Accidente': 'bg-purple-500',
+        'Sobrecarga de red': 'bg-orange-500',
+        'Condiciones climáticas': 'bg-cyan-500',
+        'Desconocido': 'bg-slate-500'
+      };
+
+      for (const [cause, count] of Object.entries(counts)) {
+        const pct = Math.round((count / total) * 100);
+        const color = colors[cause] || 'bg-slate-500';
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex justify-between items-center text-slate-300 text-[11px] mb-1">
+            <span class="truncate max-w-[170px]">${cause}</span>
+            <span class="font-mono text-slate-400">${count} (${pct}%)</span>
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div class="${color} h-1.5 rounded-full" style="width: ${pct}%"></div>
+          </div>
+        `;
+        container.appendChild(row);
+      }
+    }
+
+    // RENDER RECENT CUTS TABLE ON DASHBOARD
+    function renderDashboardRecentTable() {
+      const tbody = document.getElementById('dashboardRecentBody');
+      const empty = document.getElementById('dashboardRecentEmpty');
+      tbody.innerHTML = '';
+
+      const recents = records.slice(0, 5);
+      if (recents.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      recents.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-800/40 transition border-b border-slate-800/60";
+
+        const statusBadge = r.enCurso
+          ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-950 text-rose-400 border border-rose-800/80"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span> En Curso</span>`
+          : `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-950 text-emerald-400 border border-emerald-800/80"><i class="fa-solid fa-check text-[9px]"></i> Listo</span>`;
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-3">${statusBadge}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-300">${r.fechaInicio || '--'}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-400">${r.horaInicio || '--'} ${r.horaFin ? '➜ ' + r.horaFin : ''}</td>
+          <td class="py-2.5 px-3 font-mono font-bold text-amber-400">${r.duracion || '--'}</td>
+          <td class="py-2.5 px-3 font-medium text-slate-200">${r.causa || '--'}</td>
+          <td class="py-2.5 px-3 text-right">
+            <button onclick='openFormModal("edit", ${JSON.stringify(r)})' class="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300" title="Editar">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // RENDER TABLE IN RECORDS VIEW
+    function renderTable() {
+      const tbody = document.getElementById('recordsTableBody');
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const filterCause = document.getElementById('filterCause').value;
+      const emptyState = document.getElementById('tableEmptyState');
+
+      tbody.innerHTML = '';
+
+      const filtered = records.filter(r => {
+        const matchSearch = (r.comentarios && r.comentarios.toLowerCase().includes(search)) ||
+                            (r.causa && r.causa.toLowerCase().includes(search)) ||
+                            (r.id && r.id.toLowerCase().includes(search));
+        const matchCause = filterCause === 'ALL' || r.causa === filterCause;
+        return matchSearch && matchCause;
+      });
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-800/40 transition border-b border-slate-800/60";
+
+        const statusBadge = r.enCurso
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-950 text-rose-400 border border-rose-800/80"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span> En Curso</span>`
+          : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-950 text-emerald-400 border border-emerald-800/80"><i class="fa-solid fa-check text-[9px]"></i> Finalizado</span>`;
+
+        tr.innerHTML = `
+          <td class="py-3 px-3">${statusBadge}</td>
+          <td class="py-3 px-3 font-mono font-medium text-slate-200">${r.fechaInicio || '--'}</td>
+          <td class="py-3 px-3 font-mono text-slate-300">${r.horaInicio || '--'}</td>
+          <td class="py-3 px-3 font-mono text-slate-300">${r.fechaFin || '--'}</td>
+          <td class="py-3 px-3 font-mono text-slate-300">${r.horaFin || '--'}</td>
+          <td class="py-3 px-3 font-mono font-bold text-amber-400">${r.duracion || '--'}</td>
+          <td class="py-3 px-3 font-semibold text-slate-200">${r.causa || '--'}</td>
+          <td class="py-3 px-3 text-slate-400 max-w-xs truncate" title="${r.comentarios || ''}">${r.comentarios || '<span class="italic text-slate-600">Sin comentarios</span>'}</td>
+          <td class="py-3 px-3 text-right space-x-1">
+            <button onclick='openFormModal("edit", ${JSON.stringify(r)})' class="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300" title="Editar">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+            <button onclick="deleteRecord('${r.id}')" class="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300" title="Eliminar">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // CHART.JS INITIALIZATION & REAL DATA CALCULATION
+    let currentChartDays = 7;
+
+    function setChartRange(days) {
+      currentChartDays = days;
+      ['7', '14', '30'].forEach(d => {
+        const btn = document.getElementById(`btnRange${d}`);
+        if (btn) {
+          if (parseInt(d) === days) {
+            btn.className = "btn-chart-range px-2.5 py-1 rounded-lg bg-rose-600 text-white font-medium text-xs transition";
+          } else {
+            btn.className = "btn-chart-range px-2.5 py-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs transition";
+          }
+        }
+      });
+      updateChart();
+    }
+
+    function initChart() {
+      const ctx = document.getElementById('outageChart').getContext('2d');
+
+      outageChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [],
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Horas sin servicio',
+              data: [],
+              backgroundColor: 'rgba(239, 68, 68, 0.75)',
+              borderColor: 'rgba(239, 68, 68, 1)',
+              borderWidth: 1,
+              borderRadius: 6
+            },
+            {
+              type: 'line',
+              label: 'Tendencia',
+              data: [],
+              borderColor: '#f59e0b',
+              borderWidth: 2.5,
+              tension: 0.35,
+              pointBackgroundColor: '#f59e0b',
+              pointRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              titleColor: '#e2e8f0',
+              bodyColor: '#e2e8f0',
+              borderColor: '#334155',
+              borderWidth: 1,
+              callbacks: {
+                label: function(context) {
+                  const val = context.parsed.y || 0;
+                  const totalM = Math.round(val * 60);
+                  const h = Math.floor(totalM / 60);
+                  const m = totalM % 60;
+                  if (val === 0) return ' Servicio continuo normal (0h sin cortes)';
+                  return ` ${h}h ${m}m sin servicio (${val.toFixed(2)} horas)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(51, 65, 85, 0.4)' },
+              ticks: { color: '#94a3b8', font: { size: 10 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(51, 65, 85, 0.4)' },
+              ticks: {
+                color: '#94a3b8',
+                font: { size: 11 },
+                callback: function(val) { return val + 'h'; }
+              },
+              suggestedMax: 6
+            }
+          }
+        }
+      });
+    }
+
+    // Calculates real outage minutes for a specific calendar date (YYYY-MM-DD)
+    function getOutageStatsForDay(isoDate) {
+      const dayStart = new Date(`${isoDate}T00:00:00`).getTime();
+      const dayEnd = new Date(`${isoDate}T23:59:59.999`).getTime();
+      let totalMinutes = 0;
+      let count = 0;
+
+      records.forEach(r => {
+        if (!r.fechaInicio) return;
+
+        let startMs;
+        let endMs;
+
+        // Parse start
+        if (r.fechaInicio && r.horaInicio) {
+          startMs = new Date(`${r.fechaInicio}T${r.horaInicio}:00`).getTime();
+        } else {
+          return;
+        }
+
+        // Parse end or ongoing
+        if (r.enCurso) {
+          endMs = Date.now();
+        } else if (r.fechaFin && r.horaFin) {
+          endMs = new Date(`${r.fechaFin}T${r.horaFin}:00`).getTime();
+        } else if (r.duracion && r.fechaInicio === isoDate) {
+          const match = r.duracion.match(/(\d+)h\s*(\d+)m/);
+          if (match) {
+            const mins = parseInt(match[1]) * 60 + parseInt(match[2]);
+            endMs = startMs + (mins * 60000);
+          } else {
+            endMs = startMs;
+          }
+        } else {
+          endMs = startMs;
+        }
+
+        // Calculate overlap with target day window
+        const overlapStart = Math.max(startMs, dayStart);
+        const overlapEnd = Math.min(endMs, dayEnd);
+
+        if (overlapEnd > overlapStart) {
+          const minutes = Math.round((overlapEnd - overlapStart) / 60000);
+          totalMinutes += minutes;
+          count++;
+        }
+      });
+
+      return {
+        hours: parseFloat((totalMinutes / 60).toFixed(2)),
+        minutes: totalMinutes,
+        count: count
+      };
+    }
+
+    function updateChart() {
+      if (!outageChartInstance) return;
+
+      const days = [];
+      const values = [];
+      const totalDays = currentChartDays;
+      let accumulatedPeriodMinutes = 0;
+      let totalCutsPeriod = 0;
+
+      for (let i = totalDays - 1; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const iso = d.toISOString().split('T')[0];
+
+        // Format label nicely: 'Hoy (17/11)', 'Ayer (16/11)', or 'Lun 15/11'
+        let label = '';
+        const dayNum = String(d.getDate()).padStart(2, '0');
+        const monthNum = String(d.getMonth() + 1).padStart(2, '0');
+        const weekday = d.toLocaleDateString('es-ES', { weekday: 'short' });
+
+        if (i === 0) {
+          label = `Hoy (${dayNum}/${monthNum})`;
+        } else if (i === 1) {
+          label = `Ayer (${dayNum}/${monthNum})`;
+        } else {
+          label = `${weekday.charAt(0).toUpperCase() + weekday.slice(1)} ${dayNum}/${monthNum}`;
+        }
+        days.push(label);
+
+        // REAL DATA: strictly what is recorded in the database
+        const stat = getOutageStatsForDay(iso);
+        values.push(stat.hours);
+        accumulatedPeriodMinutes += stat.minutes;
+        totalCutsPeriod += stat.count;
+      }
+
+      outageChartInstance.data.labels = days;
+      outageChartInstance.data.datasets[0].data = values;
+      outageChartInstance.data.datasets[1].data = values;
+      outageChartInstance.update();
+
+      // Update summary text under chart
+      const sumH = Math.floor(accumulatedPeriodMinutes / 60);
+      const sumM = accumulatedPeriodMinutes % 60;
+      const summaryElem = document.getElementById('chartSummaryText');
+      if (summaryElem) {
+        summaryElem.innerHTML = `📊 Período analizado: <strong class="text-white">${sumH}h ${sumM}m sin luz</strong> en <strong class="text-white">${totalCutsPeriod}</strong> corte(s) registrado(s).`;
+      }
+    }
+
+    function clearDemoData() {
+      if (confirm("¿Deseas vaciar los registros de demostración y dejar la base de datos limpia para tus datos reales?\n\n(Tus datos en Google Sheets no se alteran; puedes pulsar el botón de recarga arriba en cualquier momento para sincronizar).")) {
+        records = [];
+        saveToLocalStorage();
+        updateUI();
+        showToast("Base de datos limpia. Lista para tus registros reales.");
+      }
+    }
+
+    // EXPORT TO CSV
+    function exportToCSV() {
+      if (records.length === 0) {
+        alert("No hay registros para exportar.");
+        return;
+      }
+      let csv = "ID,Fecha Inicio,Hora Inicio,Fecha Fin,Hora Fin,Duracion,Causa,Comentarios,Estado\n";
+      records.forEach(r => {
+        const row = [
+          `"${r.id}"`,
+          `"${r.fechaInicio}"`,
+          `"${r.horaInicio}"`,
+          `"${r.fechaFin || ''}"`,
+          `"${r.horaFin || ''}"`,
+          `"${r.duracion}"`,
+          `"${r.causa}"`,
+          `"${(r.comentarios || '').replace(/"/g, '""')}"`,
+          `"${r.enCurso ? 'En Curso' : 'Finalizado'}"`
+        ];
+        csv += row.join(",") + "\n";
+      });
+
+      const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `Cortes_Electricos_Los_Andes_I_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // CONFIG MODAL LOGIC
+    function openConfigModal() {
+      document.getElementById('configModal').classList.remove('hidden');
+    }
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.add('hidden');
+    }
+    function saveConfig() {
+      const url = document.getElementById('sheetApiUrlInput').value.trim();
+      if (url) {
+        localStorage.setItem(CONFIG_KEY, url);
+        document.getElementById('connectionStatusText').textContent = "Conectado a Google Sheets";
+        document.getElementById('connectionStatusText').className = "font-semibold text-emerald-400";
+        showToast("¡Configuración guardada exitosamente!");
+        closeConfigModal();
+        syncData();
+      } else {
+        localStorage.removeItem(CONFIG_KEY);
+        document.getElementById('connectionStatusText').textContent = "Sin URL configurada (Modo Local)";
+        document.getElementById('connectionStatusText').className = "font-semibold text-amber-400";
+        showToast("Configuración borrada. Modo local activado.");
+        closeConfigModal();
+      }
+    }
+
+    async function testConnection() {
+      const url = document.getElementById('sheetApiUrlInput').value.trim();
+      if (!url) {
+        alert("Por favor introduce una URL válida primero.");
+        return;
+      }
+      try {
+        const res = await fetch(`${url}?action=test`);
+        const json = await res.json();
+        if (json.status === 'ok') {
+          alert("✅ ¡Conexión exitosa con Google Sheets!\n\n" + (json.message || "Tu hoja de cálculo está lista."));
+        } else {
+          alert("⚠️ La hoja respondió pero con un formato inesperado: " + JSON.stringify(json));
+        }
+      } catch (e) {
+        alert("❌ Error al conectar con Google Sheets:\n" + e.message + "\n\nAsegúrate de haber seleccionado 'Cualquiera' (Anyone) en los permisos de implementación de tu Google Apps Script.");
+      }
+    }
+
+    // TOAST NOTIFICATIONS
+    function showToast(message, isError = false) {
+      const toast = document.createElement('div');
+      toast.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-300 transform translate-y-5 opacity-0 ${
+        isError ? 'bg-rose-950 text-rose-200 border border-rose-700' : 'bg-slate-900 text-emerald-300 border border-emerald-600/60'
+      }`;
+      toast.innerHTML = `<i class="fa-solid ${isError ? 'fa-circle-xmark text-rose-400' : 'fa-circle-check text-emerald-400'}"></i> ${message}`;
+      document.body.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-5', 'opacity-0');
+      }, 50);
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-5', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+  </script>
+</body>
+</html>
