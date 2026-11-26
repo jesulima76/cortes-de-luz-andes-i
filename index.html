@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Luz Andes I - Control de Cortes Eléctricos</title>
+  <title>Luz Andes I - Control y Pronóstico de Cortes Eléctricos</title>
   
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -78,7 +78,7 @@
 </head>
 <body class="min-h-screen flex flex-col antialiased select-none custom-scrollbar">
 
-  <!-- TOP HEADER NOTIFICATION BAR (Like reference) -->
+  <!-- TOP HEADER NOTIFICATION BAR -->
   <header class="bg-[#0f172a] border-b border-slate-800 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-40">
     <div class="flex items-center gap-3">
       <div class="w-9 h-9 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xl shadow-lg border border-amber-500/30">
@@ -87,13 +87,13 @@
       <div>
         <h1 class="font-extrabold text-lg tracking-wide text-white flex items-center gap-2">
           Luz Andes I
-          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-medium border border-slate-700">v2.1</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-indigo-400 font-medium border border-indigo-900/60">v3.0 Predictiva</span>
         </h1>
         <p class="text-xs text-slate-400">Conjunto Residencial Los Andes I</p>
       </div>
     </div>
 
-    <!-- Live Status Banner (From Reference Photo) -->
+    <!-- Live Status Banner -->
     <div id="statusBanner" class="flex items-center gap-4 bg-emerald-950/70 border border-emerald-600/40 rounded-xl px-4 py-1.5 shadow-inner transition-all duration-300">
       <div class="flex items-center gap-2.5">
         <span class="relative flex h-3.5 w-3.5">
@@ -133,11 +133,11 @@
   <div class="bg-[#131d31] border-b border-slate-800/80 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-2">
       <i class="fa-solid fa-bolt text-amber-400 text-sm"></i>
-      <span class="font-semibold text-slate-200 text-sm md:text-base">Parque Residencial Los Andes I - Panel de Control</span>
+      <span class="font-semibold text-slate-200 text-sm md:text-base">Parque Residencial Los Andes I - Panel & Pronósticos</span>
     </div>
     <div class="flex items-center gap-2 text-xs">
       <button onclick="switchView('dashboard')" id="btnTabDashboard" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-medium border border-slate-700 flex items-center gap-1.5 transition">
-        <i class="fa-solid fa-gauge-high"></i> Panel General
+        <i class="fa-solid fa-gauge-high"></i> Panel General & Pronóstico
       </button>
       <button onclick="switchView('records')" id="btnTabRecords" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition flex items-center gap-1.5">
         <i class="fa-solid fa-table-list"></i> Bitácora de Cortes (<span id="recordCountBadge">0</span>)
@@ -151,7 +151,7 @@
   <!-- MAIN CONTAINER -->
   <main class="flex-1 p-4 lg:p-6 overflow-y-auto">
 
-    <!-- VIEW 1: DASHBOARD (Cleaned and optimized without Map & Rationing Schedule) -->
+    <!-- VIEW 1: DASHBOARD -->
     <div id="viewDashboard" class="space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -247,8 +247,115 @@
           </div>
         </div>
 
-        <!-- COLUMN 2: ANALYTICS & RECENT CUTS (Right - 8 Cols) -->
+        <!-- COLUMN 2: FORECASTS, ANALYTICS & RECENT CUTS (Right - 8 Cols) -->
         <div class="lg:col-span-8 space-y-5">
+
+          <!-- 🔮 FORECAST & PREDICTIVE ALERT CENTER -->
+          <div class="bg-gradient-to-br from-[#1e293b] via-[#1a233a] to-[#151c33] rounded-2xl border border-indigo-500/40 p-5 shadow-2xl relative overflow-hidden">
+            <!-- Decorative ambient glow -->
+            <div class="absolute -top-12 -right-12 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+            <!-- Card Header -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 relative z-10">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-sm border border-indigo-500/30">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <div>
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                    Pronóstico y Alerta Preventiva
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 font-medium border border-indigo-800">Modelo Predictivo</span>
+                  </h2>
+                  <p class="text-xs text-slate-400">Detección de patrones y ventanas de probabilidad de cortes</p>
+                </div>
+              </div>
+
+              <div id="forecastReliabilityBadge" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800/90 text-slate-300 border border-slate-700 font-mono">
+                Confiabilidad: <span id="forecastReliabilityValue" class="text-indigo-400 font-bold">Calculando...</span>
+              </div>
+            </div>
+
+            <!-- Main Forecast Banner (Today's Risk) -->
+            <div id="todayRiskCard" class="p-4 rounded-xl border transition-all duration-300 mb-4 bg-slate-900/60 border-slate-700/80">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div id="todayRiskIconBox" class="w-12 h-12 rounded-xl flex items-center justify-center text-xl bg-slate-800 text-slate-400 border border-slate-700">
+                    <i class="fa-solid fa-shield-halved"></i>
+                  </div>
+                  <div>
+                    <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">Nivel de Riesgo para Hoy:</span>
+                    <h3 id="todayRiskLevelText" class="text-base sm:text-lg font-extrabold text-white">Calculando riesgo...</h3>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-700/60">
+                    <span class="text-[10px] text-slate-400 block">Ventana más probable:</span>
+                    <span id="todayRiskWindow" class="font-bold text-amber-300 font-mono text-xs">--</span>
+                  </div>
+                  <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-700/60">
+                    <span class="text-[10px] text-slate-400 block">Duración estimada:</span>
+                    <span id="todayRiskDuration" class="font-bold text-white font-mono text-xs">--</span>
+                  </div>
+                  <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-700/60 col-span-2 sm:col-span-1">
+                    <span class="text-[10px] text-slate-400 block">Probabilidad estimada:</span>
+                    <span id="todayRiskProbability" class="font-bold text-indigo-400 font-mono text-xs">--</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Cadence Progress Meter (Continuous Light Elapsed vs Avg Return Cycle) -->
+              <div class="mt-3.5 pt-3 border-t border-slate-800/80 space-y-1.5">
+                <div class="flex justify-between items-center text-xs">
+                  <span class="text-slate-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-hourglass-half text-amber-400 text-[10px]"></i>
+                    Tiempo continuo con servicio eléctrico: <strong id="hoursWithoutCutText" class="text-white ml-1">0h</strong>
+                  </span>
+                  <span class="text-slate-400 font-mono text-[11px]" id="avgCycleText">Ciclo promedio: --</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700/60">
+                  <div id="cadenceProgressBar" class="h-2 rounded-full transition-all duration-500 bg-emerald-500" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[10px] text-slate-400">
+                  <span>0h (Inicio de ciclo)</span>
+                  <span id="cadenceProgressStatus">Zona segura</span>
+                  <span id="cadenceProgressAlert" class="font-semibold text-rose-400">Zona de alta probabilidad</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Next 3 Days Forecast Grid -->
+            <div class="mb-4">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-calendar-week text-indigo-400"></i>
+                Pronóstico Extendido (Próximos 3 Días)
+              </h4>
+              <div id="nextDaysForecastGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+
+            <!-- Hourly Peak Windows (Horas Críticas del Día) -->
+            <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-800/80 mb-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-fire text-rose-400"></i> Franjas Horarias de Mayor Incidencia Histórica
+                </span>
+                <span class="text-[10px] text-slate-400">Distribución horaria del circuito</span>
+              </div>
+              <div id="hourlyRiskSlots" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center text-[10px]">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+
+            <!-- Dynamic Recommendation Box -->
+            <div id="forecastRecommendationBox" class="p-3 rounded-xl bg-indigo-950/40 border border-indigo-700/50 text-xs text-indigo-200 flex items-start gap-2.5">
+              <i class="fa-solid fa-lightbulb text-amber-400 text-sm mt-0.5 shrink-0"></i>
+              <div id="forecastRecommendationText">
+                Analizando historial para emitir recomendaciones preventivas...
+              </div>
+            </div>
+          </div>
 
           <!-- Historial y Estadísticas Chart (Expanded & Prominent) -->
           <div class="bg-[#1e293b] rounded-2xl border border-slate-700/80 p-5 shadow-xl">
@@ -543,75 +650,90 @@
 
     let records = [];
     let outageChartInstance = null;
+    let currentChartDays = 7;
 
     // Initial dummy data for instant live preview
     const DEFAULT_RECORDS = [
       {
         id: "CORTE-101",
-        fechaInicio: "2026-11-16",
+        fechaInicio: "2026-11-25",
         horaInicio: "14:00",
-        fechaFin: "2026-11-16",
+        fechaFin: "2026-11-25",
         horaFin: "18:00",
         duracion: "4h 0m",
         causa: "Racionamiento",
         comentarios: "Corte programado en el circuito.",
         enCurso: false,
-        timestamp: Date.now() - 3600000 * 2
+        timestamp: Date.now() - 3600000 * 20
       },
       {
         id: "CORTE-100",
-        fechaInicio: "2026-11-15",
-        horaInicio: "19:15",
-        fechaFin: "2026-11-15",
-        horaFin: "22:45",
-        duracion: "3h 30m",
-        causa: "Sobrecarga de red",
-        comentarios: "Disparo de circuito tras alta demanda nocturna.",
+        fechaInicio: "2026-11-24",
+        horaInicio: "14:15",
+        fechaFin: "2026-11-24",
+        horaFin: "18:15",
+        duracion: "4h 0m",
+        causa: "Racionamiento",
+        comentarios: "Rotación de carga habitual de la tarde.",
         enCurso: false,
-        timestamp: Date.now() - 86400000
+        timestamp: Date.now() - 3600000 * 44
       },
       {
         id: "CORTE-099",
-        fechaInicio: "2026-11-14",
-        horaInicio: "09:30",
-        fechaFin: "2026-11-14",
-        horaFin: "11:00",
-        duracion: "1h 30m",
-        causa: "Mantenimiento de redes",
-        comentarios: "Poda preventiva de árboles cerca del tendido eléctrico.",
+        fechaInicio: "2026-11-23",
+        horaInicio: "13:45",
+        fechaFin: "2026-11-23",
+        horaFin: "17:45",
+        duracion: "4h 0m",
+        causa: "Administración de carga",
+        comentarios: "Suspensión de servicio por alta demanda.",
         enCurso: false,
-        timestamp: Date.now() - 86400000 * 2
+        timestamp: Date.now() - 3600000 * 68
       },
       {
         id: "CORTE-098",
-        fechaInicio: "2026-11-13",
-        horaInicio: "16:10",
-        fechaFin: "2026-11-13",
-        horaFin: "21:20",
-        duracion: "5h 10m",
-        causa: "Condiciones climáticas",
-        comentarios: "Fuerte lluvia y tormenta eléctrica provocaron caída de fase.",
+        fechaInicio: "2026-11-21",
+        horaInicio: "19:00",
+        fechaFin: "2026-11-21",
+        horaFin: "23:00",
+        duracion: "4h 0m",
+        causa: "Racionamiento",
+        comentarios: "Corte nocturno de fin de semana.",
         enCurso: false,
-        timestamp: Date.now() - 86400000 * 3
+        timestamp: Date.now() - 3600000 * 115
       }
     ];
 
-    // Initialize application
-    window.addEventListener('DOMContentLoaded', () => {
-      loadSavedData();
-      startLiveClock();
-      initChart();
-      updateUI();
-      checkActiveOutageTimer();
+    // Initialize application safely
+    function initApp() {
+      try { loadSavedData(); } catch (e) { console.error('Error loadSavedData:', e); }
+      try { startLiveClock(); } catch (e) { console.error('Error startLiveClock:', e); }
+      try { initChart(); } catch (e) { console.error('Error initChart:', e); }
+      try { updateUI(); } catch (e) { console.error('Error updateUI:', e); }
+      try { checkActiveOutageTimer(); } catch (e) { console.error('Error checkActiveOutageTimer:', e); }
+      try { updateForecastEngine(); } catch (e) { console.error('Error updateForecastEngine:', e); }
+
       setInterval(checkActiveOutageTimer, 1000);
-    });
+      setInterval(updateForecastEngine, 30000); // Live forecast recalculation every 30 seconds
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
 
     // Load data from LocalStorage
     function loadSavedData() {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         try {
-          records = JSON.parse(stored);
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            records = parsed;
+          } else {
+            records = [...DEFAULT_RECORDS];
+          }
         } catch (e) {
           records = [...DEFAULT_RECORDS];
         }
@@ -659,6 +781,7 @@
         btnDash.className = "px-3 py-1.5 rounded-lg bg-slate-800 text-white font-medium border border-slate-700 flex items-center gap-1.5 transition";
         btnRec.className = "px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 transition flex items-center gap-1.5";
         updateChart();
+        updateForecastEngine();
       } else {
         dashboard.classList.add('hidden');
         recordsTab.classList.remove('hidden');
@@ -1007,8 +1130,9 @@
       records.forEach(r => {
         causesCount[r.causa] = (causesCount[r.causa] || 0) + 1;
 
-        if (!r.enCurso && r.duracion && r.duracion.includes('h')) {
-          const match = r.duracion.match(/(\d+)h\s*(\d+)m/);
+        const durStr = String(r.duracion || '');
+        if (!r.enCurso && durStr && durStr.includes('h')) {
+          const match = durStr.match(/(\d+)h\s*(\d+)m/);
           if (match) {
             const m = parseInt(match[1]) * 60 + parseInt(match[2]);
             totalMinutes += m;
@@ -1032,6 +1156,7 @@
       updateChart();
       renderDashboardRecentTable();
       renderTable();
+      updateForecastEngine(); // Run predictive model
     }
 
     // RENDER CAUSES BARS
@@ -1157,9 +1282,423 @@
       });
     }
 
-    // CHART.JS INITIALIZATION & REAL DATA CALCULATION
-    let currentChartDays = 7;
+    // =========================================================================
+    // 🔮 ENGINE: PRONÓSTICOS Y ANÁLISIS PREDICTIVO DE CORTES
+    // =========================================================================
 
+    // Safe parser that handles any date (YYYY-MM-DD, DD/MM/YYYY) and time (14:00, 2:00 PM, 14:00:00)
+    function parseDateAndTimeToDate(dateStr, timeStr) {
+      if (!dateStr) return null;
+      let y, m, d;
+      const str = String(dateStr).trim();
+      if (str.includes('/')) {
+        const parts = str.split('/');
+        if (parts[0].length === 4) {
+          y = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          d = parseInt(parts[2], 10);
+        } else {
+          d = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          y = parseInt(parts[2], 10);
+        }
+      } else if (str.includes('-')) {
+        const parts = str.split('-');
+        if (parts[0].length === 4) {
+          y = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          d = parseInt(parts[2], 10);
+        } else {
+          d = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          y = parseInt(parts[2], 10);
+        }
+      } else {
+        const parsed = new Date(str);
+        if (!isNaN(parsed.getTime())) return parsed;
+        return null;
+      }
+
+      let hour = 0;
+      let minute = 0;
+      if (timeStr) {
+        const t = String(timeStr).trim();
+        const isPM = /p\.?\s*m\.?/i.test(t);
+        const isAM = /a\.?\s*m\.?/i.test(t);
+        const cleaned = t.replace(/[^\d:]/g, '');
+        const tParts = cleaned.split(':');
+        hour = parseInt(tParts[0], 10) || 0;
+        minute = parseInt(tParts[1], 10) || 0;
+        if (isPM && hour < 12) hour += 12;
+        if (isAM && hour === 12) hour = 0;
+      }
+
+      const res = new Date(y, m, d, hour, minute, 0);
+      if (isNaN(res.getTime())) return null;
+      return res;
+    }
+
+    function updateForecastEngine() {
+      try {
+        const activeCut = records.find(r => r.enCurso);
+
+        const reliabilityElem = document.getElementById('forecastReliabilityValue');
+        const todayRiskLevelText = document.getElementById('todayRiskLevelText');
+        const todayRiskCard = document.getElementById('todayRiskCard');
+        const todayRiskIconBox = document.getElementById('todayRiskIconBox');
+        const todayRiskWindow = document.getElementById('todayRiskWindow');
+        const todayRiskDuration = document.getElementById('todayRiskDuration');
+        const todayRiskProbability = document.getElementById('todayRiskProbability');
+        const hoursWithoutCutText = document.getElementById('hoursWithoutCutText');
+        const avgCycleText = document.getElementById('avgCycleText');
+        const cadenceProgressBar = document.getElementById('cadenceProgressBar');
+        const nextDaysForecastGrid = document.getElementById('nextDaysForecastGrid');
+        const hourlyRiskSlots = document.getElementById('hourlyRiskSlots');
+        const recommendationText = document.getElementById('forecastRecommendationText');
+
+        if (!todayRiskLevelText) return;
+
+        // Extract valid cuts sorted chronologically with safe date parser
+        const validCuts = [];
+        records.forEach(r => {
+          if (!r.fechaInicio) return;
+          const startDate = parseDateAndTimeToDate(r.fechaInicio, r.horaInicio);
+          if (!startDate) return;
+
+          const startMs = startDate.getTime();
+          let endMs;
+
+          if (r.enCurso) {
+            endMs = Date.now();
+          } else if (r.fechaFin) {
+            const endDate = parseDateAndTimeToDate(r.fechaFin, r.horaFin);
+            endMs = endDate ? endDate.getTime() : startMs + 240 * 60000;
+          } else if (r.duracion) {
+            const durStr = String(r.duracion || '');
+            const m = durStr.match(/(\d+)h\s*(\d+)m/);
+            const durMins = m ? parseInt(m[1]) * 60 + parseInt(m[2]) : 240;
+            endMs = startMs + durMins * 60000;
+          } else {
+            endMs = startMs + 240 * 60000;
+          }
+
+          if (endMs < startMs) endMs = startMs + 60000; // minimum 1 min
+          const durationMins = Math.max(1, Math.round((endMs - startMs) / 60000));
+
+          validCuts.push({
+            ...r,
+            startMs,
+            endMs,
+            durationMins,
+            hour: startDate.getHours(),
+            dayOfWeek: startDate.getDay() // 0 = Dom, 1 = Lun, ...
+          });
+        });
+
+        validCuts.sort((a, b) => a.startMs - b.startMs);
+        const cutCount = validCuts.length;
+
+        // 6 hourly slots of 4 hours
+        const slotDefs = [
+          { label: '00:00 - 04:00', title: 'Madrugada', start: 0, end: 4, count: 0 },
+          { label: '04:00 - 08:00', title: 'Amanecer', start: 4, end: 8, count: 0 },
+          { label: '08:00 - 12:00', title: 'Mañana', start: 8, end: 12, count: 0 },
+          { label: '12:00 - 16:00', title: 'Mediodía', start: 12, end: 16, count: 0 },
+          { label: '16:00 - 20:00', title: 'Tarde/Noche', start: 16, end: 20, count: 0 },
+          { label: '20:00 - 24:00', title: 'Noche', start: 20, end: 24, count: 0 },
+        ];
+
+        validCuts.forEach(c => {
+          const slot = slotDefs.find(s => c.hour >= s.start && c.hour < s.end);
+          if (slot) slot.count++;
+        });
+
+        let maxSlotCount = 0;
+        let topSlot = slotDefs[3]; // default 12-16
+        slotDefs.forEach(s => {
+          if (s.count > maxSlotCount) {
+            maxSlotCount = s.count;
+            topSlot = s;
+          }
+        });
+
+        // CASE A: NO CUTS RECORDED (Empty database)
+        if (cutCount === 0) {
+          reliabilityElem.textContent = "Esperando registros (0 cortes)";
+          reliabilityElem.className = "text-slate-400 font-bold";
+
+          todayRiskLevelText.textContent = "SIN DATOS SUFICIENTES";
+          todayRiskCard.className = "p-4 rounded-xl border transition-all duration-300 mb-4 bg-slate-900/60 border-slate-700/80";
+          todayRiskIconBox.className = "w-12 h-12 rounded-xl flex items-center justify-center text-xl bg-slate-800 text-slate-400 border border-slate-700";
+          todayRiskIconBox.innerHTML = '<i class="fa-solid fa-hourglass-start"></i>';
+          todayRiskWindow.textContent = "Pendiente de datos";
+          todayRiskDuration.textContent = "Pendiente de datos";
+          todayRiskProbability.textContent = "0%";
+          hoursWithoutCutText.textContent = "En monitoreo";
+          avgCycleText.textContent = "Ciclo: Se calibrará con tus registros";
+          cadenceProgressBar.style.width = "0%";
+          recommendationText.innerHTML = "💡 <strong>Motor predictivo en espera:</strong> Aún no hay cortes guardados en el historial. Cuando comiences a reportar apagones con el botón rojo 'REPORTAR APAGÓN' o sincronices con Google Sheets, el algoritmo detectará automáticamente las ventanas horarias y rotaciones de tu circuito.";
+
+          // Render empty slots
+          hourlyRiskSlots.innerHTML = '';
+          slotDefs.forEach(s => {
+            const col = document.createElement('div');
+            col.className = 'p-2 rounded-lg border flex flex-col items-center justify-between bg-slate-800/40 border-slate-700/40 text-slate-500';
+            col.innerHTML = `
+              <span class="font-bold text-[9px] block text-slate-400">${s.title}</span>
+              <span class="font-mono text-[10px] block my-0.5 text-slate-400">${s.label}</span>
+              <div class="w-full bg-slate-900 rounded-full h-1 my-1 overflow-hidden">
+                <div class="bg-slate-700 h-1 rounded-full" style="width: 0%"></div>
+              </div>
+              <span class="font-mono text-[10px] text-slate-500">0 (0%)</span>
+            `;
+            hourlyRiskSlots.appendChild(col);
+          });
+
+          // Render empty forecast cards
+          nextDaysForecastGrid.innerHTML = '';
+          const weekdayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+          const now = new Date();
+          for (let offset = 1; offset <= 3; offset++) {
+            const futureDate = new Date();
+            futureDate.setDate(now.getDate() + offset);
+            const dayName = weekdayNames[futureDate.getDay()];
+            const dateStr = `${String(futureDate.getDate()).padStart(2, '0')}/${String(futureDate.getMonth() + 1).padStart(2, '0')}`;
+            const card = document.createElement('div');
+            card.className = "bg-slate-900/70 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between";
+            card.innerHTML = `
+              <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+                <div>
+                  <span class="font-bold text-white text-xs block">${offset === 1 ? 'Mañana (' + dayName + ')' : dayName}</span>
+                  <span class="text-[10px] text-slate-400">${dateStr}</span>
+                </div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full font-bold border text-slate-400 bg-slate-800 border-slate-700">
+                  En espera
+                </span>
+              </div>
+              <div class="space-y-1.5 text-[11px] text-slate-400">
+                <div>Ventana crítica: <span class="font-mono text-slate-300">Pendiente</span></div>
+                <div>Duración probable: <span class="font-mono text-slate-300">Pendiente</span></div>
+                <div>Tendencia: <span class="text-slate-300">Sin datos</span></div>
+              </div>
+            `;
+            nextDaysForecastGrid.appendChild(card);
+          }
+          return;
+        }
+
+        // CASE B: WE HAVE RECORDS!
+        // 1. Reliability
+        let reliability = "Baja (Primeros datos)";
+        let reliabilityColor = "text-amber-400";
+        if (cutCount >= 10) {
+          reliability = "Alta (Óptima)";
+          reliabilityColor = "text-emerald-400";
+        } else if (cutCount >= 4) {
+          reliability = "Media (Buena)";
+          reliabilityColor = "text-sky-400";
+        }
+        reliabilityElem.textContent = `${reliability} (${cutCount} cortes)`;
+        reliabilityElem.className = `font-bold ${reliabilityColor}`;
+
+        // 2. Render hourly slots
+        hourlyRiskSlots.innerHTML = '';
+        slotDefs.forEach(s => {
+          const pct = Math.round((s.count / cutCount) * 100);
+          const isTop = s === topSlot && s.count > 0;
+          const col = document.createElement('div');
+          col.className = `p-2 rounded-lg border flex flex-col items-center justify-between transition ${
+            isTop
+              ? 'bg-rose-950/70 border-rose-500/80 text-rose-200'
+              : s.count > 0
+              ? 'bg-slate-800/80 border-slate-700 text-slate-300'
+              : 'bg-slate-800/40 border-slate-700/40 text-slate-500'
+          }`;
+          col.innerHTML = `
+            <span class="font-bold text-[9px] block ${isTop ? 'text-rose-400 font-extrabold' : 'text-slate-400'}">${s.title}</span>
+            <span class="font-mono text-[10px] block my-0.5 text-slate-300">${s.label}</span>
+            <div class="w-full bg-slate-900 rounded-full h-1 my-1 overflow-hidden">
+              <div class="${isTop ? 'bg-rose-500' : 'bg-indigo-500'} h-1 rounded-full" style="width: ${pct}%"></div>
+            </div>
+            <span class="font-mono font-bold text-[10px] ${isTop ? 'text-amber-400' : 'text-slate-400'}">${s.count} (${pct}%)</span>
+          `;
+          hourlyRiskSlots.appendChild(col);
+        });
+
+        // 3. Cadence calculation (Average intervals between cut end and next cut start)
+        let sumIntervalHours = 0;
+        let intervalCount = 0;
+        for (let i = 1; i < validCuts.length; i++) {
+          const prevEnd = validCuts[i - 1].endMs;
+          const currStart = validCuts[i].startMs;
+          const diffH = (currStart - prevEnd) / 3600000;
+          if (diffH > 0 && diffH < 168) {
+            sumIntervalHours += diffH;
+            intervalCount++;
+          }
+        }
+
+        const avgCycleHours = intervalCount > 0 ? (sumIntervalHours / intervalCount) : 24;
+        avgCycleText.textContent = `Ciclo promedio entre cortes: ${avgCycleHours.toFixed(1)}h`;
+
+        // 4. Hours currently with power
+        let hoursWithLight = 0;
+        if (activeCut) {
+          hoursWithLight = 0;
+        } else {
+          const lastFinishedCut = [...validCuts].reverse().find(c => !c.enCurso);
+          if (lastFinishedCut) {
+            hoursWithLight = Math.max(0, (Date.now() - lastFinishedCut.endMs) / 3600000);
+          } else {
+            hoursWithLight = 8;
+          }
+        }
+
+        const hWithL_int = Math.floor(hoursWithLight);
+        const mWithL_int = Math.floor((hoursWithLight % 1) * 60);
+        hoursWithoutCutText.textContent = `${hWithL_int}h ${mWithL_int}m`;
+
+        const cyclePercent = Math.min(100, Math.round((hoursWithLight / avgCycleHours) * 100));
+        cadenceProgressBar.style.width = `${cyclePercent}%`;
+
+        if (cyclePercent >= 90) {
+          cadenceProgressBar.className = "h-2 rounded-full transition-all duration-500 bg-rose-500";
+        } else if (cyclePercent >= 65) {
+          cadenceProgressBar.className = "h-2 rounded-full transition-all duration-500 bg-amber-500";
+        } else {
+          cadenceProgressBar.className = "h-2 rounded-full transition-all duration-500 bg-emerald-500";
+        }
+
+        // 5. Typical Duration calculation
+        const completedCuts = validCuts.filter(c => !c.enCurso && c.durationMins > 0);
+        let avgDurationMins = 240;
+        if (completedCuts.length > 0) {
+          const totalDur = completedCuts.reduce((acc, c) => acc + c.durationMins, 0);
+          avgDurationMins = Math.round(totalDur / completedCuts.length);
+        }
+        const durH = Math.floor(avgDurationMins / 60);
+        const durM = avgDurationMins % 60;
+        const typicalDurationStr = durM > 0 ? `~${durH}h ${durM}m` : `~${durH} horas`;
+
+        // 6. Day of week distribution
+        const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
+        validCuts.forEach(c => { weekdayCounts[c.dayOfWeek]++; });
+        const now = new Date();
+        const currentDayOfWeek = now.getDay();
+        const todayCutHistoricalCount = weekdayCounts[currentDayOfWeek];
+
+        // 7. Today Risk Level
+        let riskLevel = "BAJO";
+        let riskProbability = 20;
+        let riskBadgeClass = "bg-emerald-950/80 border-emerald-500/50 text-emerald-400";
+        let riskIconClass = "fa-shield-halved text-emerald-400 bg-emerald-950/60 border-emerald-500/40";
+        let adviceText = "";
+
+        if (activeCut) {
+          riskLevel = "CORTE ACTIVO EN CURSO";
+          riskProbability = 100;
+          riskBadgeClass = "bg-rose-950/90 border-rose-500/80 text-rose-300";
+          riskIconClass = "fa-triangle-exclamation text-rose-400 bg-rose-950/60 border-rose-500/60 animate-pulse";
+          adviceText = "El sector se encuentra actualmente sin servicio eléctrico. Mantén desenchufados los equipos de alto consumo para protegerlos al momento del retorno.";
+        } else {
+          const ratio = hoursWithLight / avgCycleHours;
+          riskProbability = Math.min(95, Math.round(ratio * 75) + (todayCutHistoricalCount > 0 ? 15 : 5));
+
+          if (ratio >= 1.05 || riskProbability >= 80) {
+            riskLevel = "CRÍTICO (CORTE INMINENTE)";
+            riskProbability = Math.max(82, Math.min(96, riskProbability));
+            riskBadgeClass = "bg-rose-950/90 border-rose-500/80 text-rose-400";
+            riskIconClass = "fa-bolt-lightning text-rose-400 bg-rose-950/80 border-rose-500/70 pulse-glow-red";
+            adviceText = `⚠️ <strong>Atención máxima:</strong> Se ha superado el ciclo promedio de espera (${avgCycleHours.toFixed(1)}h con luz). La probabilidad de suspensión del servicio en las próximas horas es muy alta. Conecta tus cargadores, baterías y llena tanques de agua de inmediato.`;
+          } else if (ratio >= 0.75 || riskProbability >= 60) {
+            riskLevel = "ALTO (VENTANA DE RIESGO)";
+            riskBadgeClass = "bg-amber-950/80 border-amber-500/70 text-amber-300";
+            riskIconClass = "fa-triangle-exclamation text-amber-400 bg-amber-950/60 border-amber-500/60";
+            adviceText = `🟠 <strong>Preparación recomendada:</strong> Tu sector ha entrado en la ventana típica de rotación de carga. Recomendamos cargar dispositivos esenciales antes de la franja crítica (${topSlot ? topSlot.label : '14:00 - 18:00'}).`;
+          } else if (ratio >= 0.45 || riskProbability >= 35) {
+            riskLevel = "MODERADO";
+            riskBadgeClass = "bg-yellow-950/60 border-yellow-500/50 text-yellow-300";
+            riskIconClass = "fa-circle-exclamation text-yellow-400 bg-yellow-950/60 border-yellow-500/50";
+            adviceText = `🟡 <strong>Estado estable:</strong> Servicio dentro de parámetros normales, pero mantén un monitoreo preventivo. Franja horaria de mayor atención: ${topSlot ? topSlot.label : '14:00 - 18:00'}.`;
+          } else {
+            riskLevel = "BAJO (ZONA SEGURA)";
+            riskBadgeClass = "bg-emerald-950/60 border-emerald-500/40 text-emerald-400";
+            riskIconClass = "fa-shield-halved text-emerald-400 bg-emerald-950/60 border-emerald-500/40";
+            adviceText = `🟢 <strong>Servicio seguro:</strong> Apenas han transcurrido ${hWithL_int} horas desde la última restitución. Baja probabilidad de corte inmediato. Buen momento para labores de alto consumo eléctrico.`;
+          }
+        }
+
+        todayRiskCard.className = `p-4 rounded-xl border transition-all duration-300 mb-4 ${riskBadgeClass}`;
+        todayRiskLevelText.textContent = riskLevel;
+        todayRiskIconBox.className = `w-12 h-12 rounded-xl flex items-center justify-center text-xl border ${riskIconClass}`;
+        todayRiskIconBox.innerHTML = activeCut ? '<i class="fa-solid fa-triangle-exclamation"></i>' : '<i class="fa-solid fa-shield-halved"></i>';
+        todayRiskWindow.textContent = topSlot ? topSlot.label : '14:00 - 18:00';
+        todayRiskDuration.textContent = typicalDurationStr;
+        todayRiskProbability.textContent = `${riskProbability}%`;
+        recommendationText.innerHTML = adviceText;
+
+        // 8. Forecast next 3 days
+        nextDaysForecastGrid.innerHTML = '';
+        const weekdayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+        for (let offset = 1; offset <= 3; offset++) {
+          const futureDate = new Date();
+          futureDate.setDate(now.getDate() + offset);
+          const dayIdx = futureDate.getDay();
+          const dayName = weekdayNames[dayIdx];
+          const dateStr = `${String(futureDate.getDate()).padStart(2, '0')}/${String(futureDate.getMonth() + 1).padStart(2, '0')}`;
+
+          const histDayCuts = weekdayCounts[dayIdx];
+          const maxDayCuts = Math.max(...weekdayCounts, 1);
+          const dayFactor = histDayCuts / maxDayCuts;
+          let dayProb = Math.round(30 + dayFactor * 55);
+
+          let dayBadgeColor = "text-emerald-400 bg-emerald-950/70 border-emerald-500/40";
+          let dayStatus = "Riesgo Moderado";
+          if (dayProb >= 70) {
+            dayBadgeColor = "text-rose-400 bg-rose-950/80 border-rose-500/60";
+            dayStatus = "Riesgo Alto";
+          } else if (dayProb >= 45) {
+            dayBadgeColor = "text-amber-400 bg-amber-950/70 border-amber-500/50";
+            dayStatus = "Riesgo Medio";
+          }
+
+          const card = document.createElement('div');
+          card.className = "bg-slate-900/70 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between";
+          card.innerHTML = `
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+              <div>
+                <span class="font-bold text-white text-xs block">${offset === 1 ? 'Mañana (' + dayName + ')' : dayName}</span>
+                <span class="text-[10px] text-slate-400">${dateStr}</span>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-bold border ${dayBadgeColor}">
+                ${dayProb}% prob.
+              </span>
+            </div>
+
+            <div class="space-y-1.5 text-[11px]">
+              <div class="flex items-center justify-between text-slate-300">
+                <span class="text-slate-400">Ventana crítica:</span>
+                <span class="font-mono font-semibold text-amber-300">${topSlot ? topSlot.label : '14:00 - 18:00'}</span>
+              </div>
+              <div class="flex items-center justify-between text-slate-300">
+                <span class="text-slate-400">Duración probable:</span>
+                <span class="font-mono text-slate-200">${typicalDurationStr}</span>
+              </div>
+              <div class="flex items-center justify-between text-slate-300">
+                <span class="text-slate-400">Tendencia:</span>
+                <span class="text-slate-200 font-medium">${dayStatus}</span>
+              </div>
+            </div>
+          `;
+          nextDaysForecastGrid.appendChild(card);
+        }
+      } catch (err) {
+        console.error("Error en updateForecastEngine:", err);
+      }
+    }
+
+    // CHART.JS INITIALIZATION & REAL DATA CALCULATION
     function setChartRange(days) {
       currentChartDays = days;
       ['7', '14', '30'].forEach(d => {
@@ -1259,23 +1798,19 @@
       records.forEach(r => {
         if (!r.fechaInicio) return;
 
-        let startMs;
+        const startDate = parseDateAndTimeToDate(r.fechaInicio, r.horaInicio);
+        if (!startDate) return;
+        const startMs = startDate.getTime();
         let endMs;
 
-        // Parse start
-        if (r.fechaInicio && r.horaInicio) {
-          startMs = new Date(`${r.fechaInicio}T${r.horaInicio}:00`).getTime();
-        } else {
-          return;
-        }
-
-        // Parse end or ongoing
         if (r.enCurso) {
           endMs = Date.now();
-        } else if (r.fechaFin && r.horaFin) {
-          endMs = new Date(`${r.fechaFin}T${r.horaFin}:00`).getTime();
+        } else if (r.fechaFin) {
+          const endDate = parseDateAndTimeToDate(r.fechaFin, r.horaFin);
+          endMs = endDate ? endDate.getTime() : startMs + 240 * 60000;
         } else if (r.duracion && r.fechaInicio === isoDate) {
-          const match = r.duracion.match(/(\d+)h\s*(\d+)m/);
+          const durStr = String(r.duracion || '');
+          const match = durStr.match(/(\d+)h\s*(\d+)m/);
           if (match) {
             const mins = parseInt(match[1]) * 60 + parseInt(match[2]);
             endMs = startMs + (mins * 60000);
@@ -1286,7 +1821,6 @@
           endMs = startMs;
         }
 
-        // Calculate overlap with target day window
         const overlapStart = Math.max(startMs, dayStart);
         const overlapEnd = Math.min(endMs, dayEnd);
 
@@ -1318,7 +1852,6 @@
         d.setDate(d.getDate() - i);
         const iso = d.toISOString().split('T')[0];
 
-        // Format label nicely: 'Hoy (17/11)', 'Ayer (16/11)', or 'Lun 15/11'
         let label = '';
         const dayNum = String(d.getDate()).padStart(2, '0');
         const monthNum = String(d.getMonth() + 1).padStart(2, '0');
@@ -1333,7 +1866,6 @@
         }
         days.push(label);
 
-        // REAL DATA: strictly what is recorded in the database
         const stat = getOutageStatsForDay(iso);
         values.push(stat.hours);
         accumulatedPeriodMinutes += stat.minutes;
@@ -1345,7 +1877,6 @@
       outageChartInstance.data.datasets[1].data = values;
       outageChartInstance.update();
 
-      // Update summary text under chart
       const sumH = Math.floor(accumulatedPeriodMinutes / 60);
       const sumM = accumulatedPeriodMinutes % 60;
       const summaryElem = document.getElementById('chartSummaryText');

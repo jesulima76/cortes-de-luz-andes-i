@@ -64,7 +64,7 @@ function getOrCreateSheet() {
  */
 function doGet(e) {
   try {
-    const action = e.parameter.action || "getRecords";
+    const action = (e && e.parameter && e.parameter.action) || "getRecords";
 
     // Prueba de conexión rápida
     if (action === "test") {
