@@ -87,7 +87,7 @@
       <div>
         <h1 class="font-extrabold text-lg tracking-wide text-white flex items-center gap-2">
           Luz Andes I
-          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-indigo-400 font-medium border border-indigo-900/60">v3.0 Predictiva</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-indigo-400 font-medium border border-indigo-900/60">v3.1 (+3h/+6h)</span>
         </h1>
         <p class="text-xs text-slate-400">Conjunto Residencial Los Andes I</p>
       </div>
@@ -188,6 +188,23 @@
                 </div>
                 <div class="text-slate-300">
                   <span class="text-slate-400">Causa:</span> <span id="activeCutCause" class="font-semibold text-amber-300">--</span>
+                </div>
+              </div>
+              <div class="mt-2.5 pt-2.5 border-t border-red-800/50 space-y-1.5 text-[11px]">
+                <span class="text-red-300/90 font-semibold uppercase tracking-wider text-[10px] block">
+                  <i class="fa-solid fa-clock-rotate-left mr-1"></i> Retorno Estimado (Racionamiento):
+                </span>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="bg-red-950/80 border border-red-800/60 rounded-lg p-2">
+                    <span class="text-[10px] text-slate-400 block">Modo 3 horas:</span>
+                    <span id="activeCutEst3h" class="font-mono font-bold text-amber-300 text-xs block">--:--</span>
+                    <span id="activeCutRem3h" class="text-[10px] text-slate-300 block">--</span>
+                  </div>
+                  <div class="bg-red-950/80 border border-red-800/60 rounded-lg p-2">
+                    <span class="text-[10px] text-slate-400 block">Modo 6 horas:</span>
+                    <span id="activeCutEst6h" class="font-mono font-bold text-sky-300 text-xs block">--:--</span>
+                    <span id="activeCutRem6h" class="text-[10px] text-slate-300 block">--</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -504,8 +521,8 @@
 
   <!-- MODAL: REGISTRAR / EDITAR CORTE -->
   <div id="recordModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-[#1e293b] border border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-fadeIn">
-      <div class="bg-slate-900/80 px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+    <div class="bg-[#1e293b] border border-slate-700 rounded-2xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-fadeIn">
+      <div class="bg-slate-900/80 px-6 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
         <h3 id="modalTitle" class="font-bold text-white text-base flex items-center gap-2">
           <i class="fa-solid fa-bolt text-amber-400"></i> Registrar Corte Eléctrico
         </h3>
@@ -514,7 +531,7 @@
         </button>
       </div>
 
-      <form id="cutForm" onsubmit="saveRecord(event)" class="p-6 space-y-4 text-xs">
+      <form id="cutForm" onsubmit="saveRecord(event)" class="p-6 space-y-4 text-xs overflow-y-auto custom-scrollbar">
         <input type="hidden" id="recordId">
 
         <!-- Inicio del corte -->
@@ -525,11 +542,42 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="text-slate-300 block mb-1">Fecha de Inicio *</label>
-              <input type="date" id="inputFechaInicio" required onchange="calculateDurationAuto()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+              <input type="date" id="inputFechaInicio" required oninput="calculateDurationAuto()" onchange="calculateDurationAuto()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
             </div>
             <div>
               <label class="text-slate-300 block mb-1">Hora de Inicio *</label>
-              <input type="time" id="inputHoraInicio" required onchange="calculateDurationAuto()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+              <input type="time" id="inputHoraInicio" required oninput="calculateDurationAuto()" onchange="calculateDurationAuto()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+            </div>
+          </div>
+
+          <!-- Estimación automática de restitución (Modalidades 3h y 6h) -->
+          <div id="restorationEstimatesBox" class="pt-2.5 border-t border-slate-800/90">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] uppercase tracking-wider font-semibold text-indigo-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-clock"></i> Hora estimada de restitución (Racionamiento):
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-slate-800/70 border border-amber-500/30 rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] text-amber-300/90 font-semibold block">Modo 3 horas (+3h)</span>
+                  <span id="estRestitution3h" class="font-mono font-bold text-white text-sm">--:--</span>
+                  <span id="estRestitution3hDate" class="text-[10px] text-slate-400 block"></span>
+                </div>
+                <button type="button" onclick="applyEstimatedEndTime(3)" id="btnApply3h" class="hidden px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[10px] font-semibold transition" title="Usar esta hora como fin del corte">
+                  Usar
+                </button>
+              </div>
+              <div class="bg-slate-800/70 border border-sky-500/30 rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] text-sky-300/90 font-semibold block">Modo 6 horas (+6h)</span>
+                  <span id="estRestitution6h" class="font-mono font-bold text-white text-sm">--:--</span>
+                  <span id="estRestitution6hDate" class="text-[10px] text-slate-400 block"></span>
+                </div>
+                <button type="button" onclick="applyEstimatedEndTime(6)" id="btnApply6h" class="hidden px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-[10px] font-semibold transition" title="Usar esta hora como fin del corte">
+                  Usar
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -791,6 +839,58 @@
       }
     }
 
+    // Date & Time Formatting Helpers (Local Timezone)
+    function formatLocalDateISO(d) {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function formatLocalTime24(d) {
+      const hours = String(d.getHours()).padStart(2, '0');
+      const minutes = String(d.getMinutes()).padStart(2, '0');
+      return `${hours}:${minutes}`;
+    }
+
+    function formatTime12h(d) {
+      let h = d.getHours();
+      const m = String(d.getMinutes()).padStart(2, '0');
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12;
+      if (h === 0) h = 12;
+      return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+    }
+
+    function computeRestorationEstimate(startDate, hoursToAdd) {
+      const targetDate = new Date(startDate.getTime() + hoursToAdd * 3600000);
+      const startISO = formatLocalDateISO(startDate);
+      const targetISO = formatLocalDateISO(targetDate);
+      const isNextDay = targetISO !== startISO;
+      const dayNum = String(targetDate.getDate()).padStart(2, '0');
+      const monthNum = String(targetDate.getMonth() + 1).padStart(2, '0');
+
+      return {
+        targetDate,
+        time12h: formatTime12h(targetDate),
+        time24h: formatLocalTime24(targetDate),
+        dateISO: targetISO,
+        dateShort: `${dayNum}/${monthNum}`,
+        isNextDay
+      };
+    }
+
+    function formatRemainingCountdown(targetMs, nowMs) {
+      const diffMs = targetMs - nowMs;
+      if (diffMs <= 0) {
+        return "✓ Plazo cumplido";
+      }
+      const totalMins = Math.ceil(diffMs / 60000);
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      return h > 0 ? `Faltan ${h}h ${m}m` : `Faltan ${m}m`;
+    }
+
     // Check ongoing cut status & update status banner
     function checkActiveOutageTimer() {
       const activeCut = records.find(r => r.enCurso);
@@ -807,24 +907,43 @@
         ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75";
         dot.className = "relative inline-flex rounded-full h-3.5 w-3.5 bg-red-500";
 
-        // Calculate elapsed time
-        const startDateTime = new Date(`${activeCut.fechaInicio}T${activeCut.horaInicio}:00`);
+        // Calculate elapsed time safely
+        const startDateTime = parseDateAndTimeToDate(activeCut.fechaInicio, activeCut.horaInicio) || new Date(`${activeCut.fechaInicio}T${activeCut.horaInicio}:00`);
         const now = new Date();
         const diffMs = Math.max(0, now - startDateTime);
         const hours = Math.floor(diffMs / 3600000);
         const mins = Math.floor((diffMs % 3600000) / 60000);
         const secs = Math.floor((diffMs % 60000) / 1000);
 
+        const est3 = computeRestorationEstimate(startDateTime, 3);
+        const est6 = computeRestorationEstimate(startDateTime, 6);
+
         mainText.className = "font-bold text-rose-400 text-sm";
         mainText.textContent = `SIN SERVICIO (${hours}h ${mins}m sin luz)`;
 
         secBox.classList.remove('hidden');
-        secText.textContent = `Causa: ${activeCut.causa}`;
+        secText.textContent = `Retorno est.: ${est3.time12h} (3h) / ${est6.time12h} (6h) · ${activeCut.causa}`;
 
         widget.classList.remove('hidden');
         document.getElementById('activeCutTimer').textContent = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        document.getElementById('activeCutStart').textContent = `${activeCut.fechaInicio} a las ${activeCut.horaInicio}`;
+        document.getElementById('activeCutStart').textContent = `${activeCut.fechaInicio} a las ${activeCut.horaInicio} (${formatTime12h(startDateTime)})`;
         document.getElementById('activeCutCause').textContent = activeCut.causa;
+
+        const est3Elem = document.getElementById('activeCutEst3h');
+        const rem3Elem = document.getElementById('activeCutRem3h');
+        const est6Elem = document.getElementById('activeCutEst6h');
+        const rem6Elem = document.getElementById('activeCutRem6h');
+
+        if (est3Elem && rem3Elem && est6Elem && rem6Elem) {
+          const nowMs = now.getTime();
+          est3Elem.textContent = `${est3.time12h}${est3.isNextDay ? ' (' + est3.dateShort + ')' : ''}`;
+          rem3Elem.textContent = formatRemainingCountdown(est3.targetDate.getTime(), nowMs);
+          rem3Elem.className = `text-[10px] block ${est3.targetDate.getTime() <= nowMs ? 'text-emerald-400 font-semibold' : 'text-slate-300'}`;
+
+          est6Elem.textContent = `${est6.time12h}${est6.isNextDay ? ' (' + est6.dateShort + ')' : ''}`;
+          rem6Elem.textContent = formatRemainingCountdown(est6.targetDate.getTime(), nowMs);
+          rem6Elem.className = `text-[10px] block ${est6.targetDate.getTime() <= nowMs ? 'text-emerald-400 font-semibold' : 'text-slate-300'}`;
+        }
       } else {
         banner.className = "flex items-center gap-4 bg-emerald-950/70 border border-emerald-600/40 rounded-xl px-4 py-1.5 shadow-inner transition-all duration-300";
         ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75";
@@ -847,8 +966,8 @@
       }
 
       const now = new Date();
-      const fecha = now.toISOString().split('T')[0];
-      const hora = now.toTimeString().split(' ')[0].substring(0, 5);
+      const fecha = formatLocalDateISO(now);
+      const hora = formatLocalTime24(now);
 
       openFormModal('new', {
         fechaInicio: fecha,
@@ -864,8 +983,8 @@
       if (!activeCut) {
         if (confirm("No hay ningún corte marcado actualmente 'en curso'. ¿Deseas registrar un corte que acaba de finalizar?")) {
           const now = new Date();
-          const fecha = now.toISOString().split('T')[0];
-          const hora = now.toTimeString().split(' ')[0].substring(0, 5);
+          const fecha = formatLocalDateISO(now);
+          const hora = formatLocalTime24(now);
           openFormModal('new', {
             fechaFin: fecha,
             horaFin: hora,
@@ -876,8 +995,8 @@
       }
 
       const now = new Date();
-      const fechaFin = now.toISOString().split('T')[0];
-      const horaFin = now.toTimeString().split(' ')[0].substring(0, 5);
+      const fechaFin = formatLocalDateISO(now);
+      const horaFin = formatLocalTime24(now);
 
       openFormModal('edit', {
         ...activeCut,
@@ -896,7 +1015,6 @@
       form.reset();
       const ongoing = initialData.enCurso ?? false;
       document.getElementById('checkOngoing').checked = ongoing;
-      toggleOngoingStatus(ongoing);
 
       if (mode === 'edit' && initialData.id) {
         title.innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-400"></i> Editar / Cerrar Corte (${initialData.id})`;
@@ -911,14 +1029,15 @@
         title.innerHTML = `<i class="fa-solid fa-bolt text-amber-400"></i> Registrar Corte Eléctrico`;
         document.getElementById('recordId').value = '';
         const now = new Date();
-        document.getElementById('inputFechaInicio').value = initialData.fechaInicio || now.toISOString().split('T')[0];
-        document.getElementById('inputHoraInicio').value = initialData.horaInicio || now.toTimeString().split(' ')[0].substring(0, 5);
+        document.getElementById('inputFechaInicio').value = initialData.fechaInicio || formatLocalDateISO(now);
+        document.getElementById('inputHoraInicio').value = initialData.horaInicio || formatLocalTime24(now);
         document.getElementById('inputFechaFin').value = initialData.fechaFin || '';
         document.getElementById('inputHoraFin').value = initialData.horaFin || '';
         document.getElementById('inputCausa').value = initialData.causa || 'Racionamiento';
         document.getElementById('inputComentarios').value = initialData.comentarios || '';
       }
 
+      toggleOngoingStatus(ongoing);
       calculateDurationAuto();
       modal.classList.remove('hidden');
     }
@@ -931,6 +1050,8 @@
       const group = document.getElementById('finInputsGroup');
       const fechaFin = document.getElementById('inputFechaFin');
       const horaFin = document.getElementById('inputHoraFin');
+      const btn3h = document.getElementById('btnApply3h');
+      const btn6h = document.getElementById('btnApply6h');
 
       if (isOngoing) {
         group.classList.add('opacity-40', 'pointer-events-none');
@@ -938,9 +1059,64 @@
         horaFin.removeAttribute('required');
         fechaFin.value = '';
         horaFin.value = '';
+        if (btn3h) btn3h.classList.add('hidden');
+        if (btn6h) btn6h.classList.add('hidden');
       } else {
         group.classList.remove('opacity-40', 'pointer-events-none');
+        if (btn3h) btn3h.classList.remove('hidden');
+        if (btn6h) btn6h.classList.remove('hidden');
       }
+      calculateDurationAuto();
+    }
+
+    // ESTIMATED RESTORATION TIMES IN MODAL (3H & 6H RATIONING MODES)
+    function updateModalRestorationEstimates(fInicio, hInicio) {
+      const est3El = document.getElementById('estRestitution3h');
+      const est3DateEl = document.getElementById('estRestitution3hDate');
+      const est6El = document.getElementById('estRestitution6h');
+      const est6DateEl = document.getElementById('estRestitution6hDate');
+      if (!est3El || !est6El) return;
+
+      if (!fInicio || !hInicio) {
+        est3El.textContent = '--:--';
+        est3DateEl.textContent = 'Ingrese inicio';
+        est6El.textContent = '--:--';
+        est6DateEl.textContent = 'Ingrese inicio';
+        return;
+      }
+
+      const startDate = parseDateAndTimeToDate(fInicio, hInicio);
+      if (!startDate) {
+        est3El.textContent = '--:--';
+        est3DateEl.textContent = '';
+        est6El.textContent = '--:--';
+        est6DateEl.textContent = '';
+        return;
+      }
+
+      const est3 = computeRestorationEstimate(startDate, 3);
+      const est6 = computeRestorationEstimate(startDate, 6);
+
+      est3El.textContent = est3.time12h;
+      est3DateEl.textContent = est3.isNextDay ? `Día siguiente (${est3.dateShort})` : `Mismo día (${est3.dateShort})`;
+
+      est6El.textContent = est6.time12h;
+      est6DateEl.textContent = est6.isNextDay ? `Día siguiente (${est6.dateShort})` : `Mismo día (${est6.dateShort})`;
+    }
+
+    function applyEstimatedEndTime(hoursToAdd) {
+      const fInicio = document.getElementById('inputFechaInicio').value;
+      const hInicio = document.getElementById('inputHoraInicio').value;
+      if (!fInicio || !hInicio) return;
+
+      const startDate = parseDateAndTimeToDate(fInicio, hInicio);
+      if (!startDate) return;
+
+      const est = computeRestorationEstimate(startDate, hoursToAdd);
+      document.getElementById('checkOngoing').checked = false;
+      toggleOngoingStatus(false);
+      document.getElementById('inputFechaFin').value = est.dateISO;
+      document.getElementById('inputHoraFin').value = est.time24h;
       calculateDurationAuto();
     }
 
@@ -950,6 +1126,8 @@
       const hInicio = document.getElementById('inputHoraInicio').value;
       const isOngoing = document.getElementById('checkOngoing').checked;
       const display = document.getElementById('calculatedDurationText');
+
+      updateModalRestorationEstimates(fInicio, hInicio);
 
       if (!fInicio || !hInicio) {
         display.textContent = "--";
@@ -1002,6 +1180,10 @@
 
       let duracion = "En curso";
       if (!isOngoing) {
+        if (!fechaFin || !horaFin) {
+          alert("Error: Debe ingresar la fecha y hora de fin, o marcar 'Aún sin luz (En Curso)'.");
+          return;
+        }
         const start = new Date(`${fechaInicio}T${horaInicio}:00`);
         const end = new Date(`${fechaFin}T${horaFin}:00`);
         if (end < start) {
@@ -1037,7 +1219,19 @@
 
       saveToLocalStorage();
       updateUI();
+      checkActiveOutageTimer();
       closeRecordModal();
+
+      if (isOngoing) {
+        const startDate = parseDateAndTimeToDate(fechaInicio, horaInicio);
+        if (startDate) {
+          const est3 = computeRestorationEstimate(startDate, 3);
+          const est6 = computeRestorationEstimate(startDate, 6);
+          showToast(`Corte iniciado. Retorno est.: ${est3.time12h} (3h) o ${est6.time12h} (6h).`);
+        }
+      } else {
+        showToast("Registro guardado correctamente.");
+      }
 
       const apiUrl = localStorage.getItem(CONFIG_KEY);
       if (apiUrl) {
